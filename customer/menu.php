@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_customized_produc
 
     $redirectCat = urlencode($_GET['cat'] ?? 'All');
     $redirectQ   = urlencode($_GET['q'] ?? '');
-    header("Location: menu.php?cat={$redirectCat}&q={$redirectQ}#browse-menu");
+    header("Location: menu.php?cat={$redirectCat}&q={$redirectQ}#menu-section");
     exit;
 }
 
@@ -123,255 +123,361 @@ $sql .= " ORDER BY is_available DESC, product_id ASC";
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$isFiltered = ($category !== 'All' || $search !== '');
+$sectionTitle = $isFiltered
+    ? ($category === 'All' ? 'Matching Items' : $category)
+    : 'Campus Favourites';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Menu — Richiamo Coffee UNIMAS</title>
+    <title>Richiamo Coffee — UNIMAS Campus Pickup</title>
     <style>
+        :root {
+            --bg-cream: #f6f3ed;
+            --surface-white: #ffffff;
+            --surface-cream-box: #efe8da;
+            --ink-espresso: #241306;
+            --ink-body: #3d2f24;
+            --ink-muted: #786a5e;
+            --border-warm: #e6dfd3;
+            --accent-gold: #c8963e;
+            --accent-gold-hover: #b6842f;
+            --badge-cream: #efe4ce;
+        }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #f9f9f9;
-            color: #1f1f1f;
-            line-height: 1.5;
+            background-color: var(--bg-cream);
+            color: var(--ink-espresso);
+            line-height: 1.45;
+            padding-bottom: 84px;
         }
         a { text-decoration: none; color: inherit; }
 
-        .navbar {
-            background: #ffffff;
-            border-bottom: 1px solid #e0e0e0;
-            padding: 16px 40px;
+        /* Top Header */
+        .top-header {
+            background: var(--surface-white);
+            border-bottom: 1px solid var(--border-warm);
+            padding: 16px 24px;
+        }
+        .top-header-inner {
+            max-width: 920px;
+            margin: 0 auto;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-        .brand { font-weight: 700; font-size: 16px; }
-        .nav-links { display: flex; gap: 28px; font-size: 14px; color: #555; }
-        .nav-links a.active {
-            color: #111;
-            font-weight: 600;
-            border-bottom: 2px solid #111;
-            padding-bottom: 18px;
-            margin-bottom: -18px;
-        }
-        .order-btn {
-            border: 1px solid #ccc;
-            padding: 8px 14px;
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 14px;
-            background: #fff;
-        }
-        .order-badge {
-            background: #2b2b2b;
-            color: #fff;
-            padding: 2px 8px;
-            font-size: 12px;
-            font-weight: 600;
-        }
-
-        .container { max-width: 1120px; margin: 0 auto; padding: 20px 24px 60px; }
-
-        .status-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 13px;
-            color: #555;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .status-left, .status-right { display: flex; align-items: center; gap: 12px; }
-        .pill { background: #efefef; padding: 3px 10px; font-size: 12px; color: #444; }
-
-        .hero-box {
-            background: #ffffff;
-            border: 1px solid #dcdcdc;
-            padding: 32px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 24px;
-            margin-bottom: 36px;
-            flex-wrap: wrap;
-        }
-        .hero-text { max-width: 440px; }
-        .eyebrow {
-            font-size: 11px;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: #666;
-            font-weight: 600;
-            margin-bottom: 8px;
-        }
-        .hero-text h1 { font-size: 26px; font-weight: 700; margin-bottom: 10px; }
-        .hero-text p { font-size: 14px; color: #555; margin-bottom: 20px; }
-        .btn-dark {
-            display: inline-block;
-            background: #2b2b2b;
-            color: #fff;
-            padding: 12px 20px;
-            font-size: 14px;
-            font-weight: 600;
-        }
-        .steps-row { display: flex; gap: 12px; flex-wrap: wrap; }
-        .step-card {
-            border: 1px dashed #ccc;
-            background: #fafafa;
-            padding: 16px;
-            width: 125px;
-            font-size: 13px;
-        }
-        .step-num { font-weight: 700; margin-bottom: 8px; color: #222; }
-
-        .menu-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
             gap: 16px;
         }
-        .menu-header h2 { font-size: 22px; font-weight: 700; }
-        .menu-header p { font-size: 13px; color: #666; }
-        .search-form { display: flex; }
-        .search-input {
-            border: 1px solid #ccc;
-            padding: 10px 14px;
-            width: 280px;
-            font-size: 14px;
-            background: #fff;
+        .brand-title {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            color: var(--ink-espresso);
+            line-height: 1.15;
         }
-
-        .category-tabs {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 28px;
-            flex-wrap: wrap;
-        }
-        .cat-tab {
-            border: 1px solid #d4d4d4;
-            background: #fff;
-            padding: 10px 18px;
+        .brand-sub {
             font-size: 13px;
-            color: #333;
+            color: var(--ink-muted);
+            margin-top: 2px;
         }
-        .cat-tab.active {
-            background: #2b2b2b;
-            color: #fff;
-            border-color: #2b2b2b;
+        .login-pill {
+            border: 1px solid var(--border-warm);
+            background: var(--surface-white);
+            color: var(--ink-espresso);
+            padding: 8px 18px;
+            border-radius: 999px;
+            font-size: 14px;
             font-weight: 600;
+            display: inline-block;
+            transition: background 0.15s ease;
+        }
+        .login-pill:hover { background: var(--bg-cream); }
+
+        /* Main Page Wrapper */
+        .page-container {
+            max-width: 920px;
+            margin: 0 auto;
+            padding: 20px 20px 28px;
         }
 
-        .section-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+        /* Outlet Status Pill */
+        .outlet-badge {
+            display: inline-block;
+            background: var(--badge-cream);
+            color: var(--ink-espresso);
+            font-size: 13px;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: 999px;
             margin-bottom: 16px;
         }
-        .section-bar h3 { font-size: 17px; font-weight: 700; }
-        .section-bar span.count { font-weight: 400; color: #666; font-size: 14px; margin-left: 4px; }
-        .section-bar .note { font-size: 13px; color: #666; }
 
-        .product-grid {
+        /* Dark Espresso Hero Card */
+        .hero-card {
+            background: var(--ink-espresso);
+            color: var(--surface-white);
+            border-radius: 20px;
+            padding: 28px 26px;
+            margin-bottom: 18px;
+        }
+        .hero-card h1 {
+            font-size: 28px;
+            font-weight: 800;
+            line-height: 1.18;
+            margin-bottom: 10px;
+        }
+        .hero-card p {
+            font-size: 15px;
+            color: #e6ddd3;
+            max-width: 480px;
+            margin-bottom: 22px;
+        }
+        .btn-explore {
+            display: inline-block;
+            background: var(--accent-gold);
+            color: var(--ink-espresso);
+            font-weight: 700;
+            font-size: 15px;
+            padding: 12px 22px;
+            border-radius: 12px;
+            transition: background 0.15s ease;
+        }
+        .btn-explore:hover { background: var(--accent-gold-hover); }
+
+        /* Search Bar Row */
+        .search-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .search-box {
+            flex: 1;
+            background: var(--surface-white);
+            border: 1px solid var(--border-warm);
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 15px;
+            color: var(--ink-espresso);
+            outline: none;
+        }
+        .search-box::placeholder { color: #9c8f82; }
+        .search-box:focus { border-color: var(--ink-espresso); }
+        .btn-search {
+            background: var(--ink-espresso);
+            color: var(--surface-white);
+            border: none;
+            border-radius: 12px;
+            padding: 12px 22px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-search:hover { background: #381e0b; }
+
+        /* Category Pills */
+        .category-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+        .pill-btn {
+            background: var(--surface-white);
+            color: var(--ink-espresso);
+            border: 1px solid var(--border-warm);
+            border-radius: 999px;
+            padding: 8px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            display: inline-block;
+            transition: all 0.15s ease;
+        }
+        .pill-btn.active {
+            background: var(--ink-espresso);
+            color: var(--surface-white);
+            border-color: var(--ink-espresso);
+        }
+
+        /* Section Heading */
+        .section-heading-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            gap: 12px;
+        }
+        .section-heading {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--ink-espresso);
+        }
+        .view-all-link {
+            font-size: 14px;
+            color: var(--ink-body);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        /* Product Cards Grid */
+        .cards-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 18px;
+            gap: 16px;
         }
-        @media (max-width: 768px) {
-            .product-grid { grid-template-columns: 1fr; }
+        @media (max-width: 680px) {
+            .cards-grid { grid-template-columns: 1fr; }
         }
-        .product-card {
-            background: #fff;
-            border: 1px solid #dcdcdc;
-            padding: 20px;
+        .menu-card {
+            background: var(--surface-white);
+            border: 1px solid var(--border-warm);
+            border-radius: 16px;
+            padding: 14px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            min-height: 155px;
         }
-        .avail-badge {
+        .thumb-box {
+            background: var(--surface-cream-box);
+            border-radius: 12px;
+            height: 152px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 14px;
+            overflow: hidden;
+            position: relative;
+        }
+        .thumb-wordmark {
+            font-size: 32px;
+            font-weight: 800;
+            color: var(--ink-espresso);
+            letter-spacing: -0.02em;
+        }
+        .sold-tag {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #991b1b;
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .cat-label {
             font-size: 12px;
-            color: #555;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            margin-bottom: 8px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--ink-muted);
+            margin-bottom: 4px;
         }
-        .avail-dot {
-            width: 7px;
-            height: 7px;
-            background: #666;
-            display: inline-block;
+        .item-name {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--ink-espresso);
+            margin-bottom: 4px;
         }
-        .avail-dot.sold-out { background: #b91c1c; }
-        .product-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
-        .product-desc { font-size: 13px; color: #666; margin-bottom: 18px; }
-        .card-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+        .item-price {
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--ink-espresso);
+            margin-bottom: 14px;
         }
-        .price { font-size: 15px; font-weight: 700; }
-        .btn-add {
-            border: 1px solid #ccc;
-            background: #f5f5f5;
-            padding: 8px 18px;
-            font-size: 13px;
+        .btn-customise {
+            width: 100%;
+            background: var(--ink-espresso);
+            color: var(--surface-white);
+            border: none;
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 15px;
+            font-weight: 700;
             cursor: pointer;
+            transition: background 0.15s ease;
         }
-        .btn-add:hover { background: #e8e8e8; }
-        .btn-add:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-customise:hover { background: #381e0b; }
+        .btn-customise:disabled {
+            background: #9e9389;
+            cursor: not-allowed;
+        }
+
+        /* Bottom Navigation Bar */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--surface-white);
+            border-top: 1px solid var(--border-warm);
+            z-index: 900;
+        }
+        .bottom-nav-inner {
+            max-width: 920px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            text-align: center;
+        }
+        .bottom-nav-item {
+            padding: 12px 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--ink-muted);
+            display: block;
+        }
+        .bottom-nav-item.active {
+            color: var(--ink-espresso);
+            font-weight: 800;
+        }
 
         /* Customise Product Modal */
         .modal-backdrop {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(0, 0, 0, 0.45);
+            background: rgba(36, 19, 6, 0.52);
             z-index: 1000;
             align-items: center;
             justify-content: center;
             padding: 16px;
-            overflow-y: auto;
         }
         .modal-backdrop.open { display: flex; }
         .modal-dialog {
-            background: #ffffff;
-            border: 1px solid #cfcfcf;
+            background: var(--surface-white);
+            border: 1px solid var(--border-warm);
+            border-radius: 18px;
             width: 100%;
             max-width: 780px;
             max-height: 90vh;
             display: flex;
             flex-direction: column;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
             overflow: hidden;
+            box-shadow: 0 14px 36px rgba(36, 19, 6, 0.25);
         }
         .modal-header {
-            padding: 16px 24px;
-            border-bottom: 1px solid #e2e2e2;
+            padding: 16px 22px;
+            border-bottom: 1px solid var(--border-warm);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            background: #fafafa;
+            background: var(--bg-cream);
             flex-shrink: 0;
         }
-        .modal-title { font-size: 18px; font-weight: 700; }
+        .modal-title { font-size: 18px; font-weight: 800; color: var(--ink-espresso); }
         .modal-close {
             background: transparent;
             border: none;
-            font-size: 22px;
+            font-size: 24px;
             line-height: 1;
             cursor: pointer;
-            color: #444;
-            padding: 4px 8px;
+            color: var(--ink-espresso);
+            padding: 2px 8px;
         }
         #customiseForm {
             display: flex;
@@ -381,40 +487,41 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
             overflow: hidden;
         }
         .modal-body {
-            padding: 24px;
+            padding: 22px;
             overflow-y: auto;
             -webkit-overflow-scrolling: touch;
             flex: 1 1 auto;
             min-height: 0;
             display: grid;
             grid-template-columns: 1fr 1.35fr;
-            gap: 28px;
+            gap: 24px;
         }
         @media (max-width: 680px) {
-            .modal-body { grid-template-columns: 1fr; padding: 18px; }
+            .modal-body { grid-template-columns: 1fr; padding: 16px; }
         }
-        .modal-product-name { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
-        .modal-product-desc { font-size: 13px; color: #666; margin-bottom: 14px; }
-        .modal-from-price { font-size: 16px; font-weight: 700; color: #1f1f1f; }
+        .modal-prod-name { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+        .modal-prod-desc { font-size: 13px; color: var(--ink-muted); margin-bottom: 12px; }
+        .modal-from-price { font-size: 16px; font-weight: 800; }
 
         .option-group { margin-bottom: 18px; }
         .option-label { font-size: 14px; font-weight: 700; margin-bottom: 8px; display: block; }
-        .option-hint { font-size: 12px; color: #666; margin-top: 6px; }
+        .option-hint { font-size: 12px; color: var(--ink-muted); margin-top: 6px; }
         .choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
         .choice-btn {
-            border: 1px solid #c8c8c8;
-            background: #ffffff;
-            color: #222;
+            border: 1px solid var(--border-warm);
+            background: var(--surface-white);
+            color: var(--ink-espresso);
             padding: 8px 14px;
+            border-radius: 10px;
             font-size: 13px;
             cursor: pointer;
         }
         .choice-btn.selected {
-            background: #d9d9d9;
-            border-color: #222;
+            background: var(--ink-espresso);
+            color: var(--surface-white);
+            border-color: var(--ink-espresso);
             font-weight: 700;
         }
-
         .checkbox-item {
             display: flex;
             align-items: center;
@@ -423,26 +530,23 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
             margin-bottom: 10px;
             cursor: pointer;
         }
-        .checkbox-item input[type="checkbox"] {
-            width: 17px;
-            height: 17px;
-            cursor: pointer;
-        }
-
+        .checkbox-item input[type="checkbox"] { width: 17px; height: 17px; cursor: pointer; }
         .notes-textarea {
             width: 100%;
-            min-height: 72px;
-            border: 1px solid #c8c8c8;
+            min-height: 74px;
+            border: 1px solid var(--border-warm);
+            border-radius: 10px;
             padding: 10px 12px;
             font-size: 13px;
             font-family: inherit;
+            color: var(--ink-espresso);
             resize: vertical;
         }
 
         .modal-sticky-footer {
-            padding: 14px 24px 18px;
-            border-top: 1px solid #e2e2e2;
-            background: #ffffff;
+            padding: 14px 22px 18px;
+            border-top: 1px solid var(--border-warm);
+            background: var(--surface-white);
             flex-shrink: 0;
         }
         .modal-footer-bar {
@@ -455,170 +559,138 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .qty-stepper {
             display: inline-flex;
             align-items: center;
-            border: 1px solid #c8c8c8;
-            background: #fff;
+            border: 1px solid var(--border-warm);
+            border-radius: 10px;
+            overflow: hidden;
         }
         .step-btn {
             width: 34px;
             height: 36px;
             border: none;
-            background: #f5f5f5;
+            background: var(--bg-cream);
+            color: var(--ink-espresso);
             font-size: 16px;
+            font-weight: 700;
             cursor: pointer;
         }
-        .qty-display {
-            min-width: 36px;
-            text-align: center;
-            font-size: 14px;
-            font-weight: 600;
-        }
-        .computed-total { font-size: 17px; font-weight: 700; }
+        .qty-display { min-width: 36px; text-align: center; font-size: 14px; font-weight: 700; }
+        .computed-total { font-size: 17px; font-weight: 800; }
         .btn-submit-order {
             width: 100%;
-            background: #2b2b2b;
-            color: #ffffff;
+            background: var(--ink-espresso);
+            color: var(--surface-white);
             border: none;
+            border-radius: 12px;
             padding: 13px 18px;
-            font-size: 14px;
-            font-weight: 600;
+            font-size: 15px;
+            font-weight: 700;
             cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
         }
-        .btn-submit-order:hover { background: #141414; }
+        .btn-submit-order:hover { background: #381e0b; }
     </style>
 </head>
 <body>
 
-<header class="navbar">
-    <div class="brand">Richiamo Coffee UNIMAS</div>
-    <nav class="nav-links">
-        <a href="../index.php">Home</a>
-        <a href="menu.php" class="active">Menu</a>
-        <a href="orders.php">My Orders</a>
-        <a href="account.php">Account</a>
-    </nav>
-    <a href="cart.php" class="order-btn">
-        <span>&#128717; My order</span>
-        <span class="order-badge"><?= $cartCount ?></span>
-    </a>
+<header class="top-header">
+    <div class="top-header-inner">
+        <div>
+            <div class="brand-title">RICHIAMO COFFEE</div>
+            <div class="brand-sub">UNIMAS Campus Pickup</div>
+        </div>
+        <a href="account.php" class="login-pill">Login</a>
+    </div>
 </header>
 
-<main class="container">
-    <div class="status-bar">
-        <div class="status-left">
-            <span>&#128205; <strong>Richiamo Coffee UNIMAS</strong></span>
-            <span class="pill">Open now</span>
-        </div>
-        <div class="status-right">
-            <span>&#128338; Ready in 10–15 min</span>
-            <span>&bull;</span>
-            <span>Self-pickup only</span>
-        </div>
-    </div>
+<main class="page-container">
+    <div class="outlet-badge">UNIMAS Outlet &bull; Pickup in 15&ndash;20 mins</div>
 
-    <section class="hero-box">
-        <div class="hero-text">
-            <div class="eyebrow">CUSTOMER / ORDERING</div>
-            <h1>Order for self-pickup</h1>
-            <p>Browse the menu, customise your items, and choose a pickup time.</p>
-            <a href="#browse-menu" class="btn-dark">Browse menu &rarr;</a>
-        </div>
-        <div class="steps-row">
-            <div class="step-card">
-                <div class="step-num">01</div>
-                <div>Choose items</div>
-            </div>
-            <div class="step-card">
-                <div class="step-num">02</div>
-                <div>Customise &amp; pay</div>
-            </div>
-            <div class="step-card">
-                <div class="step-num">03</div>
-                <div>Pick up your order</div>
-            </div>
-        </div>
+    <section class="hero-card">
+        <h1>Your coffee break, sorted.</h1>
+        <p>Order ahead between lectures and skip the counter queue at Richiamo UNIMAS.</p>
+        <a href="#menu-section" class="btn-explore">Explore Full Menu</a>
     </section>
 
-    <section id="browse-menu">
-        <div class="menu-header">
-            <div>
-                <div class="eyebrow">MENU</div>
-                <h2>Browse menu</h2>
-                <p>Select a category or search for a product.</p>
-            </div>
-            <form method="GET" action="menu.php#browse-menu" class="search-form">
-                <input type="hidden" name="cat" value="<?= htmlspecialchars($category) ?>">
-                <input
-                    type="text"
-                    name="q"
-                    class="search-input"
-                    placeholder="Search products..."
-                    value="<?= htmlspecialchars($search) ?>"
-                >
-            </form>
-        </div>
+    <form method="GET" action="menu.php#menu-section" class="search-row">
+        <input type="hidden" name="cat" value="<?= htmlspecialchars($category) ?>">
+        <input
+            type="text"
+            name="q"
+            class="search-box"
+            placeholder="Search drinks or food..."
+            value="<?= htmlspecialchars($search) ?>"
+        >
+        <button type="submit" class="btn-search">Search</button>
+    </form>
 
-        <div class="category-tabs">
-            <?php foreach ($categories as $cat): ?>
-                <a
-                    href="menu.php?cat=<?= urlencode($cat) ?>&q=<?= urlencode($search) ?>#browse-menu"
-                    class="cat-tab <?= $category === $cat ? 'active' : '' ?>"
-                >
-                    <?= htmlspecialchars($cat) ?>
-                </a>
-            <?php endforeach; ?>
-        </div>
+    <div class="category-pills">
+        <?php foreach ($categories as $cat): ?>
+            <a
+                href="menu.php?cat=<?= urlencode($cat) ?>&q=<?= urlencode($search) ?>#menu-section"
+                class="pill-btn <?= $category === $cat ? 'active' : '' ?>"
+            >
+                <?= htmlspecialchars($cat) ?>
+            </a>
+        <?php endforeach; ?>
+    </div>
 
-        <div class="section-bar">
-            <h3>
-                <?= $category === 'All' ? 'All products' : htmlspecialchars($category) ?>
-                <span class="count">(<?= count($products) ?>)</span>
-            </h3>
-            <span class="note">Self-pickup only</span>
+    <section id="menu-section">
+        <div class="section-heading-row">
+            <h2 class="section-heading"><?= htmlspecialchars($sectionTitle) ?></h2>
+            <a href="menu.php?cat=All#menu-section" class="view-all-link">View all</a>
         </div>
 
         <?php if (empty($products)): ?>
-            <p style="color:#666; padding: 24px 0;">No products matched your filter.</p>
+            <div class="menu-card" style="text-align:center; padding: 32px;">
+                <p style="color: var(--ink-muted); margin-bottom: 12px;">No items matched your search or category.</p>
+                <a href="menu.php#menu-section" class="pill-btn active" style="display:inline-block;">Show All Items</a>
+            </div>
         <?php else: ?>
-            <div class="product-grid">
+            <div class="cards-grid">
                 <?php foreach ($products as $product): ?>
                     <?php
                         $available = (int) $product['is_available'] === 1;
                         $pid       = (int) $product['product_id'];
                     ?>
-                    <div class="product-card">
+                    <article class="menu-card">
                         <div>
-                            <div class="avail-badge">
-                                <span class="avail-dot <?= $available ? '' : 'sold-out' ?>"></span>
-                                <span><?= $available ? 'Available' : 'Unavailable' ?></span>
+                            <div class="thumb-box">
+                                <span class="thumb-wordmark">Richiamo</span>
+                                <?php if (!$available): ?>
+                                    <span class="sold-tag">Unavailable</span>
+                                <?php endif; ?>
                             </div>
-                            <div class="product-name"><?= htmlspecialchars($product['name']) ?></div>
-                            <div class="product-desc"><?= htmlspecialchars($product['description'] ?? '') ?></div>
+                            <div class="cat-label"><?= htmlspecialchars($product['category']) ?></div>
+                            <h3 class="item-name"><?= htmlspecialchars($product['name']) ?></h3>
+                            <div class="item-price">RM <?= number_format((float) $product['price'], 2) ?></div>
                         </div>
-                        <div class="card-footer">
-                            <span class="price">RM <?= number_format((float) $product['price'], 2) ?></span>
-                            <button
-                                type="button"
-                                class="btn-add"
-                                <?= $available ? '' : 'disabled' ?>
-                                onclick='openCustomiseModal(<?= json_encode([
-                                    "product_id"  => $pid,
-                                    "name"        => $product["name"],
-                                    "description" => $product["description"] ?? "",
-                                    "category"    => $product["category"],
-                                    "price"       => (float) $product["price"]
-                                ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
-                            >Add</button>
-                        </div>
-                    </div>
+                        <button
+                            type="button"
+                            class="btn-customise"
+                            <?= $available ? '' : 'disabled' ?>
+                            onclick='openCustomiseModal(<?= json_encode([
+                                "product_id"  => $pid,
+                                "name"        => $product["name"],
+                                "description" => $product["description"] ?? "",
+                                "category"    => $product["category"],
+                                "price"       => (float) $product["price"]
+                            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
+                        >Customise &amp; Add</button>
+                    </article>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
     </section>
 </main>
+
+<nav class="bottom-nav" aria-label="Primary">
+    <div class="bottom-nav-inner">
+        <a href="../index.php" class="bottom-nav-item">Home</a>
+        <a href="menu.php" class="bottom-nav-item active">Menu</a>
+        <a href="cart.php" class="bottom-nav-item">Cart (<?= $cartCount ?>)</a>
+        <a href="orders.php" class="bottom-nav-item">Orders</a>
+        <a href="account.php" class="bottom-nav-item">Profile</a>
+    </div>
+</nav>
 
 <!-- Customise Product Modal -->
 <div id="customiseModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -640,14 +712,13 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             <div class="modal-body">
                 <div>
-                    <div id="modalProdName" class="modal-product-name"></div>
-                    <div id="modalProdDesc" class="modal-product-desc"></div>
+                    <div id="modalProdName" class="modal-prod-name"></div>
+                    <div id="modalProdDesc" class="modal-prod-desc"></div>
                     <div id="modalFromPrice" class="modal-from-price"></div>
                 </div>
 
                 <div>
                     <div id="drinkOptionsGroup">
-                        <!-- Size -->
                         <div class="option-group">
                             <span class="option-label">Size</span>
                             <div class="choice-row" data-target="inputSize" data-group="size">
@@ -657,7 +728,6 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <div class="option-hint">Large + RM 2.00</div>
                         </div>
 
-                        <!-- Temperature -->
                         <div class="option-group">
                             <span class="option-label">Temperature</span>
                             <div class="choice-row" data-target="inputTemperature" data-group="temperature">
@@ -666,7 +736,6 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             </div>
                         </div>
 
-                        <!-- Sugar level -->
                         <div class="option-group">
                             <span class="option-label">Sugar level</span>
                             <div class="choice-row" data-target="inputSugar" data-group="sugar">
@@ -678,7 +747,6 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             </div>
                         </div>
 
-                        <!-- Ice level -->
                         <div class="option-group">
                             <span class="option-label">Ice level</span>
                             <div class="choice-row" data-target="inputIce" data-group="ice">
@@ -689,7 +757,6 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             </div>
                         </div>
 
-                        <!-- Milk -->
                         <div class="option-group">
                             <span class="option-label">Milk</span>
                             <div class="choice-row" data-target="inputMilk" data-group="milk">
@@ -699,7 +766,6 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <div class="option-hint">Oat milk + RM 3.00</div>
                         </div>
 
-                        <!-- Add-ons -->
                         <div class="option-group">
                             <label class="checkbox-item">
                                 <input type="checkbox" id="chkExtraShot" name="extra_shot" value="1">
@@ -712,7 +778,6 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         </div>
                     </div>
 
-                    <!-- Special instructions -->
                     <div class="option-group">
                         <label for="specialInstructions" class="option-label">Special instructions</label>
                         <textarea
@@ -735,10 +800,7 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <div id="computedTotal" class="computed-total">RM 10.90</div>
                 </div>
 
-                <button type="submit" class="btn-submit-order">
-                    <span>Add to my order</span>
-                    <span>&#128717;</span>
-                </button>
+                <button type="submit" class="btn-submit-order">Add to my order</button>
             </div>
         </form>
     </div>

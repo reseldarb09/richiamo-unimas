@@ -45,216 +45,304 @@ foreach ($_SESSION['cart'] as $item) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Order — Richiamo Coffee UNIMAS</title>
+    <title>Cart — Richiamo Coffee UNIMAS</title>
     <style>
+        :root {
+            --bg-cream: #f6f3ed;
+            --surface-white: #ffffff;
+            --surface-cream-box: #efe8da;
+            --ink-espresso: #241306;
+            --ink-body: #3d2f24;
+            --ink-muted: #786a5e;
+            --border-warm: #e6dfd3;
+            --accent-gold: #c8963e;
+            --accent-gold-hover: #b6842f;
+            --badge-cream: #efe4ce;
+        }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #f9f9f9;
-            color: #1f1f1f;
-            line-height: 1.5;
+            background-color: var(--bg-cream);
+            color: var(--ink-espresso);
+            line-height: 1.45;
+            padding-bottom: 84px;
         }
         a { text-decoration: none; color: inherit; }
 
-        .navbar {
-            background: #ffffff;
-            border-bottom: 1px solid #e0e0e0;
-            padding: 16px 40px;
+        .top-header {
+            background: var(--surface-white);
+            border-bottom: 1px solid var(--border-warm);
+            padding: 16px 24px;
+        }
+        .top-header-inner {
+            max-width: 920px;
+            margin: 0 auto;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 12px;
+            gap: 16px;
         }
-        .brand { font-weight: 700; font-size: 16px; }
-        .nav-links { display: flex; gap: 28px; font-size: 14px; color: #555; }
-        .order-btn {
-            border: 1px solid #2b2b2b;
-            padding: 8px 14px;
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 14px;
-            background: #fff;
-            font-weight: 600;
-        }
-        .order-badge {
-            background: #2b2b2b;
-            color: #fff;
-            padding: 2px 8px;
-            font-size: 12px;
-        }
-
-        .container { max-width: 1120px; margin: 0 auto; padding: 28px 24px 60px; }
-        .page-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-        }
-        .eyebrow {
-            font-size: 11px;
-            letter-spacing: 0.08em;
+        .brand-title {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
             text-transform: uppercase;
-            color: #666;
-            font-weight: 600;
+            color: var(--ink-espresso);
+            line-height: 1.15;
         }
-        h1 { font-size: 24px; font-weight: 700; }
-        .back-link { font-size: 14px; color: #333; border: 1px solid #ccc; padding: 8px 14px; background: #fff; }
+        .brand-sub { font-size: 13px; color: var(--ink-muted); margin-top: 2px; }
+        .pill-btn {
+            border: 1px solid var(--border-warm);
+            background: var(--surface-white);
+            color: var(--ink-espresso);
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            display: inline-block;
+            cursor: pointer;
+        }
+        .pill-btn:hover { background: var(--bg-cream); }
 
-        .cart-layout {
+        .page-container {
+            max-width: 920px;
+            margin: 0 auto;
+            padding: 20px 20px 28px;
+        }
+        .outlet-badge {
+            display: inline-block;
+            background: var(--badge-cream);
+            color: var(--ink-espresso);
+            font-size: 13px;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: 999px;
+            margin-bottom: 14px;
+        }
+        .page-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .page-title-row h1 { font-size: 24px; font-weight: 800; }
+
+        .cart-grid {
             display: grid;
-            grid-template-columns: 1.6fr 1fr;
-            gap: 24px;
+            grid-template-columns: 1.55fr 1fr;
+            gap: 18px;
             align-items: start;
         }
-        @media (max-width: 820px) {
-            .cart-layout { grid-template-columns: 1fr; }
+        @media (max-width: 780px) {
+            .cart-grid { grid-template-columns: 1fr; }
         }
 
-        .panel {
-            background: #fff;
-            border: 1px solid #dcdcdc;
-            padding: 24px;
+        .card-panel {
+            background: var(--surface-white);
+            border: 1px solid var(--border-warm);
+            border-radius: 16px;
+            padding: 20px;
         }
-        .panel h2 { font-size: 17px; font-weight: 700; margin-bottom: 16px; }
+        .panel-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+        .panel-head h2 { font-size: 18px; font-weight: 800; }
 
-        .cart-item {
-            border-bottom: 1px solid #eee;
+        .cart-row {
+            border-top: 1px solid var(--border-warm);
             padding: 16px 0;
             display: flex;
             justify-content: space-between;
-            gap: 16px;
+            gap: 14px;
             flex-wrap: wrap;
         }
-        .cart-item:first-of-type { padding-top: 0; }
-        .cart-item:last-of-type { border-bottom: none; padding-bottom: 0; }
-        .item-title { font-weight: 700; font-size: 15px; }
-        .item-meta { font-size: 13px; color: #666; margin-bottom: 6px; }
-        .item-custom { font-size: 12px; color: #444; background: #f5f5f5; padding: 6px 10px; margin-bottom: 8px; }
-        .note-form { display: flex; gap: 6px; margin-top: 6px; }
-        .note-input {
-            border: 1px solid #d4d4d4;
-            padding: 6px 10px;
-            font-size: 12px;
-            width: 240px;
+        .cart-row:first-of-type { border-top: none; padding-top: 4px; }
+        .item-cat {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--ink-muted);
         }
-        .btn-small {
-            border: 1px solid #ccc;
-            background: #f5f5f5;
-            padding: 5px 10px;
+        .item-name { font-size: 17px; font-weight: 800; margin: 2px 0; }
+        .item-unit { font-size: 13px; color: var(--ink-muted); margin-bottom: 8px; }
+        .custom-chip {
+            background: var(--surface-cream-box);
+            color: var(--ink-body);
             font-size: 12px;
-            cursor: pointer;
+            padding: 6px 10px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+        }
+        .note-form { display: flex; gap: 8px; flex-wrap: wrap; }
+        .note-input {
+            border: 1px solid var(--border-warm);
+            border-radius: 10px;
+            padding: 7px 12px;
+            font-size: 12px;
+            color: var(--ink-espresso);
+            background: var(--surface-white);
+            width: 220px;
         }
 
-        .item-controls {
+        .item-right {
             display: flex;
             flex-direction: column;
             align-items: flex-end;
             justify-content: space-between;
             gap: 10px;
         }
-        .qty-box { display: inline-flex; align-items: center; border: 1px solid #ccc; }
+        .item-subtotal { font-size: 16px; font-weight: 800; }
+        .qty-box {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid var(--border-warm);
+            border-radius: 10px;
+            overflow: hidden;
+        }
         .qty-btn {
             border: none;
-            background: #f5f5f5;
-            padding: 4px 10px;
-            cursor: pointer;
+            background: var(--bg-cream);
+            color: var(--ink-espresso);
+            width: 30px;
+            height: 30px;
+            font-size: 15px;
             font-weight: 700;
+            cursor: pointer;
         }
-        .qty-val { padding: 4px 12px; font-size: 13px; }
-        .item-total { font-weight: 700; font-size: 14px; }
+        .qty-val { padding: 0 12px; font-size: 13px; font-weight: 700; }
 
-        .summary-row {
+        .field-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: var(--ink-espresso);
+        }
+        .slot-select {
+            width: 100%;
+            border: 1px solid var(--border-warm);
+            border-radius: 12px;
+            padding: 11px 14px;
+            font-size: 14px;
+            color: var(--ink-espresso);
+            background: var(--surface-white);
+            margin-bottom: 16px;
+        }
+        .summary-line {
             display: flex;
             justify-content: space-between;
             font-size: 14px;
-            margin-bottom: 12px;
-            color: #444;
+            color: var(--ink-body);
+            margin-bottom: 10px;
         }
         .summary-total {
             display: flex;
             justify-content: space-between;
-            font-size: 17px;
-            font-weight: 700;
-            border-top: 1px solid #e0e0e0;
+            font-size: 18px;
+            font-weight: 800;
+            border-top: 1px solid var(--border-warm);
             padding-top: 14px;
-            margin-top: 14px;
-            margin-bottom: 20px;
+            margin-top: 12px;
+            margin-bottom: 18px;
         }
-        .form-group { margin-bottom: 16px; }
-        .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-        .form-select {
+        .btn-primary-dark {
             width: 100%;
-            border: 1px solid #ccc;
-            padding: 10px;
-            font-size: 14px;
-            background: #fff;
-        }
-        .btn-checkout {
-            width: 100%;
-            background: #2b2b2b;
-            color: #fff;
+            background: var(--ink-espresso);
+            color: var(--surface-white);
             border: none;
-            padding: 13px;
-            font-size: 14px;
-            font-weight: 600;
+            border-radius: 12px;
+            padding: 13px 16px;
+            font-size: 15px;
+            font-weight: 700;
             cursor: pointer;
+            display: inline-block;
+            text-align: center;
         }
-        .btn-checkout:hover { background: #111; }
+        .btn-primary-dark:hover { background: #381e0b; }
+        .btn-primary-dark:disabled { background: #9e9389; cursor: not-allowed; }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--surface-white);
+            border-top: 1px solid var(--border-warm);
+            z-index: 900;
+        }
+        .bottom-nav-inner {
+            max-width: 920px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            text-align: center;
+        }
+        .bottom-nav-item {
+            padding: 12px 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--ink-muted);
+            display: block;
+        }
+        .bottom-nav-item.active {
+            color: var(--ink-espresso);
+            font-weight: 800;
+        }
     </style>
 </head>
 <body>
 
-<header class="navbar">
-    <div class="brand">Richiamo Coffee UNIMAS</div>
-    <nav class="nav-links">
-        <a href="../index.php">Home</a>
-        <a href="menu.php">Menu</a>
-        <a href="orders.php">My Orders</a>
-        <a href="account.php">Account</a>
-    </nav>
-    <a href="cart.php" class="order-btn">
-        <span>&#128717; My order</span>
-        <span class="order-badge"><?= $cartCount ?></span>
-    </a>
+<header class="top-header">
+    <div class="top-header-inner">
+        <div>
+            <div class="brand-title">RICHIAMO COFFEE</div>
+            <div class="brand-sub">UNIMAS Campus Pickup</div>
+        </div>
+        <a href="account.php" class="pill-btn">Login</a>
+    </div>
 </header>
 
-<main class="container">
-    <div class="page-top">
-        <div>
-            <div class="eyebrow">CUSTOMER / CHECKOUT</div>
-            <h1>My order (<?= $cartCount ?> <?= $cartCount === 1 ? 'item' : 'items' ?>)</h1>
-        </div>
-        <a href="menu.php" class="back-link">&larr; Continue browsing</a>
+<main class="page-container">
+    <div class="outlet-badge">UNIMAS Outlet &bull; Pickup in 15&ndash;20 mins</div>
+
+    <div class="page-title-row">
+        <h1>Your Cart (<?= $cartCount ?>)</h1>
+        <a href="menu.php#menu-section" class="pill-btn">&larr; Back to Menu</a>
     </div>
 
     <?php if (empty($_SESSION['cart'])): ?>
-        <div class="panel" style="text-align:center; padding: 48px 24px;">
-            <p style="color:#666; margin-bottom: 16px;">Your order bag is currently empty.</p>
-            <a href="menu.php" class="btn-checkout" style="display:inline-block; width:auto; padding: 12px 24px;">Browse Menu</a>
+        <div class="card-panel" style="text-align:center; padding: 44px 20px;">
+            <p style="color: var(--ink-muted); font-size: 15px; margin-bottom: 18px;">Your pickup cart is empty.</p>
+            <a href="menu.php#menu-section" class="btn-primary-dark" style="width:auto; padding: 12px 24px;">Explore Menu</a>
         </div>
     <?php else: ?>
-        <div class="cart-layout">
-            <div class="panel">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                    <h2 style="margin:0;">Selected items</h2>
+        <div class="cart-grid">
+            <div class="card-panel">
+                <div class="panel-head">
+                    <h2>Selected Items</h2>
                     <form method="POST" action="cart.php">
                         <input type="hidden" name="action" value="clear">
-                        <button type="submit" class="btn-small">Clear all</button>
+                        <button type="submit" class="pill-btn">Clear all</button>
                     </form>
                 </div>
 
                 <?php foreach ($_SESSION['cart'] as $key => $item): ?>
-                    <div class="cart-item">
+                    <div class="cart-row">
                         <div>
-                            <div class="item-title"><?= htmlspecialchars($item['name']) ?></div>
-                            <div class="item-meta">
-                                <?= htmlspecialchars($item['category']) ?> &bull; RM <?= number_format((float) $item['price'], 2) ?> each
-                            </div>
+                            <div class="item-cat"><?= htmlspecialchars($item['category']) ?></div>
+                            <div class="item-name"><?= htmlspecialchars($item['name']) ?></div>
+                            <div class="item-unit">RM <?= number_format((float) $item['price'], 2) ?> each</div>
+
                             <?php if (!empty($item['note'])): ?>
-                                <div class="item-custom"><?= htmlspecialchars($item['note']) ?></div>
+                                <div class="custom-chip"><?= htmlspecialchars($item['note']) ?></div>
                             <?php endif; ?>
+
                             <form method="POST" action="cart.php" class="note-form">
                                 <input type="hidden" name="action" value="update_note">
                                 <input type="hidden" name="cart_key" value="<?= htmlspecialchars($key) ?>">
@@ -265,12 +353,12 @@ foreach ($_SESSION['cart'] as $item) {
                                     placeholder="Update customisation / note"
                                     value="<?= htmlspecialchars($item['note'] ?? '') ?>"
                                 >
-                                <button type="submit" class="btn-small">Save</button>
+                                <button type="submit" class="pill-btn">Save</button>
                             </form>
                         </div>
 
-                        <div class="item-controls">
-                            <span class="item-total">RM <?= number_format((float) $item['price'] * (int) $item['quantity'], 2) ?></span>
+                        <div class="item-right">
+                            <span class="item-subtotal">RM <?= number_format((float) $item['price'] * (int) $item['quantity'], 2) ?></span>
                             <div style="display:flex; gap:8px; align-items:center;">
                                 <div class="qty-box">
                                     <form method="POST" action="cart.php" style="display:inline;">
@@ -288,7 +376,7 @@ foreach ($_SESSION['cart'] as $item) {
                                 <form method="POST" action="cart.php" style="display:inline;">
                                     <input type="hidden" name="action" value="remove">
                                     <input type="hidden" name="cart_key" value="<?= htmlspecialchars($key) ?>">
-                                    <button type="submit" class="btn-small">Remove</button>
+                                    <button type="submit" class="pill-btn">Remove</button>
                                 </form>
                             </div>
                         </div>
@@ -296,33 +384,31 @@ foreach ($_SESSION['cart'] as $item) {
                 <?php endforeach; ?>
             </div>
 
-            <div class="panel">
-                <h2>Pickup &amp; Summary</h2>
+            <div class="card-panel">
+                <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 14px;">Pickup Summary</h2>
                 <form method="POST" action="checkout.php">
-                    <div class="form-group">
-                        <label for="slot_id">Self-pickup slot</label>
-                        <select id="slot_id" name="slot_id" class="form-select" required>
-                            <?php if (empty($slots)): ?>
-                                <option value="">No upcoming pickup slots available</option>
-                            <?php else: ?>
-                                <?php foreach ($slots as $slot): ?>
-                                    <option value="<?= (int) $slot['slot_id'] ?>">
-                                        <?= date('d M Y, h:i A', strtotime($slot['slot_time'])) ?> (<?= (int) $slot['capacity'] ?> left)
-                                    </option>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </select>
-                    </div>
+                    <label for="slot_id" class="field-label">Select Pickup Slot</label>
+                    <select id="slot_id" name="slot_id" class="slot-select" required>
+                        <?php if (empty($slots)): ?>
+                            <option value="">No upcoming pickup slots available</option>
+                        <?php else: ?>
+                            <?php foreach ($slots as $slot): ?>
+                                <option value="<?= (int) $slot['slot_id'] ?>">
+                                    <?= date('d M Y, h:i A', strtotime($slot['slot_time'])) ?> (<?= (int) $slot['capacity'] ?> left)
+                                </option>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </select>
 
-                    <div class="summary-row">
+                    <div class="summary-line">
                         <span>Outlet</span>
-                        <span>Richiamo Coffee UNIMAS</span>
+                        <span>Richiamo UNIMAS</span>
                     </div>
-                    <div class="summary-row">
-                        <span>Order type</span>
-                        <span>Self-pickup only</span>
+                    <div class="summary-line">
+                        <span>Pickup Window</span>
+                        <span>15&ndash;20 mins</span>
                     </div>
-                    <div class="summary-row">
+                    <div class="summary-line">
                         <span>Subtotal</span>
                         <span>RM <?= number_format($subtotal, 2) ?></span>
                     </div>
@@ -332,7 +418,7 @@ foreach ($_SESSION['cart'] as $item) {
                         <span>RM <?= number_format($subtotal, 2) ?></span>
                     </div>
 
-                    <button type="submit" class="btn-checkout" <?= empty($slots) ? 'disabled' : '' ?>>
+                    <button type="submit" class="btn-primary-dark" <?= empty($slots) ? 'disabled' : '' ?>>
                         Proceed to Payment &rarr;
                     </button>
                 </form>
@@ -340,6 +426,16 @@ foreach ($_SESSION['cart'] as $item) {
         </div>
     <?php endif; ?>
 </main>
+
+<nav class="bottom-nav" aria-label="Primary">
+    <div class="bottom-nav-inner">
+        <a href="../index.php" class="bottom-nav-item">Home</a>
+        <a href="menu.php" class="bottom-nav-item">Menu</a>
+        <a href="cart.php" class="bottom-nav-item active">Cart (<?= $cartCount ?>)</a>
+        <a href="orders.php" class="bottom-nav-item">Orders</a>
+        <a href="account.php" class="bottom-nav-item">Profile</a>
+    </div>
+</nav>
 
 </body>
 </html>
