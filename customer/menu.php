@@ -29,7 +29,6 @@ function resolveProductImage(array $product): string {
         }
     }
 
-    // Custom DB image_url fallback (if not a placeholder)
     if (!empty($product['image_url']) && strpos($product['image_url'], 'placeholder.png') === false) {
         $raw = ltrim($product['image_url'], '/');
         if (is_file(__DIR__ . '/../' . $raw)) {
@@ -37,7 +36,6 @@ function resolveProductImage(array $product): string {
         }
     }
 
-    // Accent-safe slug fallback for any additional menu items
     $ascii = strtr($nameKey, [
         'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a',
         'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e',
@@ -68,10 +66,11 @@ function resolveProductImage(array $product): string {
     return '';
 }
 
-// Handle Add to Cart POST request BEFORE header.php outputs HTML
+// Handle Add or Edit Customized Product POST request BEFORE header.php outputs HTML
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_customized_product'])) {
     $productId = (int) ($_POST['product_id'] ?? 0);
     $qty       = max(1, (int) ($_POST['quantity'] ?? 1));
+    $editKey   = trim($_POST['edit_cart_key'] ?? '');
 
     $stmt = $pdo->prepare("SELECT product_id, name, price, category, description, is_available FROM products WHERE product_id = ?");
     $stmt->execute([$productId]);
@@ -81,6 +80,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_customized_produc
         $basePrice = (float) $product['price'];
         $notes     = trim($_POST['special_instructions'] ?? '');
         $isFood    = ($product['category'] === 'Food');
+
+        $optionsData = [
+            'size'                 => 'Regular',
+            'temperature'          => 'Iced',
+            'sugar'                => '50%',
+            'ice'                  => 'Normal ice',
+            'milk'                 => 'Fresh milk',
+            'extra_shot'           => false,
+            'cream_topping'        => false,
+            'special_instructions' => $notes,
+        ];
 
         if ($isFood) {
             $unitPrice = $basePrice;
@@ -105,6 +115,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_customized_produc
             if (!in_array($sugar, $validSugar, true)) $sugar = '50%';
             if (!in_array($ice, $validIce, true))     $ice = 'Normal ice';
             if (!in_array($milk, $validMilk, true))   $milk = 'Fresh milk';
+
+            $optionsData = [
+                'size'                 => $size,
+                'temperature'          => $temp,
+                'sugar'                => $sugar,
+                'ice'                  => $ice,
+                'milk'                 => $milk,
+                'extra_shot'           => $extraShot,
+                'cream_topping'        => $creamTop,
+                'special_instructions' => $notes,
+            ];
 
             $unitPrice = $basePrice;
             $addons = [];
@@ -131,6 +152,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_customized_produc
             $fullNote      = $customSummary . ($notes !== '' ? " | Note: {$notes}" : '');
         }
 
+        // If editing an existing cart line from cart.php, remove the old entry first
+        if ($editKey !== '' && isset($_SESSION['cart'][$editKey])) {
+            unset($_SESSION['cart'][$editKey]);
+        }
+
         $cartKey = md5($productId . '|' . $fullNote . '|' . number_format($unitPrice, 2));
 
         if (isset($_SESSION['cart'][$cartKey])) {
@@ -143,9 +169,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_customized_produc
                 'price'      => round($unitPrice, 2),
                 'category'   => $product['category'],
                 'quantity'   => $qty,
-                'note'       => $fullNote
+                'note'       => $fullNote,
+                'options'    => $optionsData,
             ];
         }
+    }
+
+    if ($editKey !== '') {
+        header("Location: cart.php");
+        exit;
     }
 
     $redirectCat = urlencode($_GET['cat'] ?? 'All');
@@ -163,8 +195,9 @@ $category   = $_GET['cat'] ?? 'All';
 if (!in_array($category, $categories, true)) {
     $category = 'All';
 }
-$search     = trim($_GET['q'] ?? '');
-$autoOpenId = isset($_GET['item']) ? (int) $_GET['item'] : 0;
+$search      = trim($_GET['q'] ?? '');
+$autoOpenId  = isset($_GET['item']) ? (int) $_GET['item'] : 0;
+$editCartKey = trim($_GET['edit_key'] ?? '');
 
 $sql = "SELECT * FROM products WHERE 1=1";
 $params = [];
@@ -184,8 +217,40 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $products = $stmt->fetchAll();
 
+// Determine if modal should auto-open (either from cart Edit button or index.php ?item=ID)
 $autoOpenProduct = null;
-if ($autoOpenId > 0) {
+$editCartPayload = null;
+
+if ($editCartKey !== '' && isset($_SESSION['cart'][$editCartKey])) {
+    $cartLine = $_SESSION['cart'][$editCartKey];
+    $itemStmt = $pdo->prepare("SELECT product_id, name, description, category, price, is_available FROM products WHERE product_id = ?");
+    $itemStmt->execute([(int) $cartLine['product_id']]);
+    $found = $itemStmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($found && (int) $found['is_available'] === 1) {
+        $autoOpenProduct = [
+            'product_id'  => (int) $found['product_id'],
+            'name'        => $found['name'],
+            'description' => $found['description'] ?? '',
+            'category'    => $found['category'],
+            'price'       => (float) $found['price'],
+        ];
+        $editCartPayload = [
+            'edit_key' => $editCartKey,
+            'quantity' => (int) ($cartLine['quantity'] ?? 1),
+            'options'  => $cartLine['options'] ?? [
+                'size'                 => 'Regular',
+                'temperature'          => 'Iced',
+                'sugar'                => '50%',
+                'ice'                  => 'Normal ice',
+                'milk'                 => 'Fresh milk',
+                'extra_shot'           => false,
+                'cream_topping'        => false,
+                'special_instructions' => '',
+            ],
+        ];
+    }
+} elseif ($autoOpenId > 0) {
     $itemStmt = $pdo->prepare("SELECT product_id, name, description, category, price, is_available FROM products WHERE product_id = ?");
     $itemStmt->execute([$autoOpenId]);
     $found = $itemStmt->fetch(PDO::FETCH_ASSOC);
@@ -195,7 +260,7 @@ if ($autoOpenId > 0) {
             'name'        => $found['name'],
             'description' => $found['description'] ?? '',
             'category'    => $found['category'],
-            'price'       => (float) $found['price']
+            'price'       => (float) $found['price'],
         ];
     }
 }
@@ -432,6 +497,7 @@ if ($autoOpenId > 0) {
 
     <form method="POST" action="menu.php?cat=<?= urlencode($category) ?>&q=<?= urlencode($search) ?>" id="customiseForm">
       <input type="hidden" name="add_customized_product" value="1">
+      <input type="hidden" name="edit_cart_key" id="editCartKeyInput" value="">
       <input type="hidden" name="product_id" id="modalProductId" value="">
       <input type="hidden" name="size" id="inputSize" value="Regular">
       <input type="hidden" name="temperature" id="inputTemperature" value="Iced">
@@ -527,7 +593,7 @@ if ($autoOpenId > 0) {
           </div>
           <div id="computedTotal" class="computed-total">RM 10.90</div>
         </div>
-        <button type="submit" class="btn btn-dark btn-block" style="padding:11px; font-size:0.9rem;">
+        <button type="submit" id="modalSubmitBtn" class="btn btn-dark btn-block" style="padding:11px; font-size:0.9rem;">
           Add to my order
         </button>
       </div>
@@ -540,9 +606,8 @@ if ($autoOpenId > 0) {
   let quantity   = 1;
   let isFoodItem = false;
 
-  function openCustomiseModal(product) {
+  function openCustomiseModal(product, editData = null) {
     basePrice  = parseFloat(product.price) || 0;
-    quantity   = 1;
     isFoodItem = (product.category === 'Food');
 
     document.getElementById('modalProductId').value = product.product_id;
@@ -550,19 +615,36 @@ if ($autoOpenId > 0) {
     document.getElementById('modalProdDesc').textContent = product.description;
     document.getElementById('modalFromPrice').textContent = 'From RM ' + basePrice.toFixed(2);
 
-    setChoiceGroup('size', 'Regular', 'inputSize');
-    setChoiceGroup('temperature', 'Iced', 'inputTemperature');
-    setChoiceGroup('sugar', '50%', 'inputSugar');
-    setChoiceGroup('ice', 'Normal ice', 'inputIce');
-    setChoiceGroup('milk', 'Fresh milk', 'inputMilk');
+    const opts = (editData && editData.options) ? editData.options : {};
+    setChoiceGroup('size', opts.size || 'Regular', 'inputSize');
+    setChoiceGroup('temperature', opts.temperature || 'Iced', 'inputTemperature');
+    setChoiceGroup('sugar', opts.sugar || '50%', 'inputSugar');
+    setChoiceGroup('ice', opts.ice || 'Normal ice', 'inputIce');
+    setChoiceGroup('milk', opts.milk || 'Fresh milk', 'inputMilk');
 
-    document.getElementById('chkExtraShot').checked = false;
-    document.getElementById('chkCreamTop').checked = false;
+    document.getElementById('chkExtraShot').checked = Boolean(opts.extra_shot);
+    document.getElementById('chkCreamTop').checked  = Boolean(opts.cream_topping);
     document.getElementById('drinkOptionsGroup').style.display = isFoodItem ? 'none' : 'block';
 
-    document.getElementById('specialInstructions').value = '';
-    document.getElementById('qtyText').textContent = '1';
-    document.getElementById('inputQuantity').value = '1';
+    document.getElementById('specialInstructions').value = opts.special_instructions || '';
+
+    quantity = (editData && editData.quantity) ? Math.max(1, parseInt(editData.quantity, 10)) : 1;
+    document.getElementById('qtyText').textContent = quantity;
+    document.getElementById('inputQuantity').value = quantity;
+
+    const editInput = document.getElementById('editCartKeyInput');
+    const titleEl   = document.getElementById('modalTitle');
+    const submitBtn = document.getElementById('modalSubmitBtn');
+
+    if (editData && editData.edit_key) {
+      editInput.value       = editData.edit_key;
+      titleEl.textContent   = 'Edit customisation';
+      submitBtn.textContent = 'Update & Save to Cart';
+    } else {
+      editInput.value       = '';
+      titleEl.textContent   = 'Customise product';
+      submitBtn.textContent = 'Add to my order';
+    }
 
     updateModalTotal();
     document.getElementById('customiseModal').classList.add('open');
@@ -623,7 +705,10 @@ if ($autoOpenId > 0) {
 
   <?php if ($autoOpenProduct): ?>
   window.addEventListener('DOMContentLoaded', function () {
-    openCustomiseModal(<?= json_encode($autoOpenProduct, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
+    openCustomiseModal(
+      <?= json_encode($autoOpenProduct, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+      <?= json_encode($editCartPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>
+    );
   });
   <?php endif; ?>
 </script>
