@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/db.php';
 
-if (!isset($_SESSION['user_id']) \vert{}\vert{} !in_array($_SESSION['role'] ?? '', ['barista', 'admin'], true)) {
+if (!isset($_SESSION['user_id']) || !in_array($_SESSION['role'] ?? '', ['barista', 'admin'], true)) {
     header("Location: /richiamo-unimas/barista/login.php");
     exit;
 }
