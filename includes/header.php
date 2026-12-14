@@ -25,7 +25,7 @@ $cartCount = isset($_SESSION['cart']) ? array_sum(array_column($_SESSION['cart']
         <a href="<?= $basePath ?>/customer/login.php" class="btn btn-outline" style="padding:6px 12px; font-size:0.8rem;">Login</a>
       <?php else: ?>
         <span class="badge-pill"><?= e(ucfirst($role)) ?></span>
-        <a href="<?= $basePath ?>/customer/logout.php" class="btn btn-outline" style="padding:6px 10px; font-size:0.8rem;">Logout</a>
+        <a href="<?= $basePath ?>/<?= in_array($role, ['barista', 'admin'], true) ? 'barista' : 'customer' ?>/logout.php" class="btn btn-outline" style="padding:6px 10px; font-size:0.8rem;">Logout</a>
       <?php endif; ?>
     </div>
   </header>
