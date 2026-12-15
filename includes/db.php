@@ -27,7 +27,7 @@ try {
         PDO::ATTR_EMULATE_PREPARES   => false,
     ]);
 } catch (PDOException $e) {
-    die("Database connection failed. Please try again later.");
+    die("Database connection failed. Please try again later.". $e->getMessage());
 }
 
 // XSS Output Sanitizer
