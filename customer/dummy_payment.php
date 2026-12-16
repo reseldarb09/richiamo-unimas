@@ -4,6 +4,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 date_default_timezone_set('Asia/Kuching');
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/mailer.php';
 
 $orderCode = trim($_GET['code'] ?? '');
 if ($orderCode === '') {
