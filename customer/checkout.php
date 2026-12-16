@@ -129,8 +129,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_payment'])) {
             }
 
             // 4. Insert payment record
-            $payStatus = ($paymentMethod === 'Pay at Counter') ? 'Pending' : 'Paid';
-            $paidAt    = ($payStatus === 'Paid') ? date('Y-m-d H:i:s') : null;
+            $payStatus = 'Pending';
+            $paidAt = null;
             $refNo     = 'REF-' . date('YmdHis') . '-' . random_int(10, 99);
 
             $stmtPay = $pdo->prepare("
@@ -151,7 +151,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_payment'])) {
             $_SESSION['cart'] = [];
             unset($_SESSION['checkout_pickup_time'], $_SESSION['checkout_slot_id']);
 
-            header("Location: order.php?code=" . urlencode($orderCode));
+            if ($paymentMethod === 'Pay at Counter') {
+               header("Location: order.php?code=" . urlencode($orderCode));
+            } else {
+              header("Location: dummy_payment.php?code=" . urlencode($orderCode));
+            }
             exit;
         } catch (Exception $e) {
             if ($pdo->inTransaction()) {

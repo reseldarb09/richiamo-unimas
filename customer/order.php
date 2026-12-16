@@ -287,6 +287,29 @@ $steps = ['Confirmed', 'Preparing', 'Ready for Pickup', 'Completed'];
         <span>Total Paid</span>
         <span>RM <?= number_format((float)$ord['total_amount'], 2) ?></span>
       </div>
+      <?php if (($ord['payment_status'] ?? '') === 'Paid'): ?>
+
+    <div style="margin-top:12px;">
+
+        <a
+            href="<?= $basePath ?>/customer/print_receipt.php?code=<?= urlencode($ord['order_code']) ?>"
+            target="_blank"
+            class="btn btn-primary"
+            style="
+                display:block;
+                text-align:center;
+                padding:10px;
+                border-radius:9px;
+                font-size:0.84rem;
+            "
+        >
+            <i class="fas fa-file-pdf"></i>
+            Download / Print Receipt
+        </a>
+
+    </div>
+
+<?php endif; ?>
     </article>
   <?php endforeach; ?>
 <?php endif; ?>
