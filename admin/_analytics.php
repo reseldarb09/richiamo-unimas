@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../includes/db.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
-    header('Location: /richiamo-unimas/barista/login.php'); // staff login also accepts admin
+    header('Location: ' . BASE_PATH . '/barista/login.php'); // staff login also accepts admin
     exit;
 }
 date_default_timezone_set('Asia/Kuching');
@@ -117,7 +117,7 @@ function pageStart(string $title, string $active): void {
 }
 
 function chartsAndPageEnd(array $data): void {
-    $basePath = '/richiamo-unimas';
+    $basePath = BASE_PATH;
     $labels = array_map(fn($d) => date('j M', strtotime($d)), array_keys($data['days']));
     $charts = [
         ['sales', 'Sales overview (RM)', 'line', $labels, array_column($data['days'], 'revenue')],

@@ -19,7 +19,7 @@ function resolveProductImage(array $product): string {
         'matcha latte'     => 'assets/img/matcha_latte.jpg',
     ];
 
-    $projectWebRoot = '/richiamo-unimas';
+    $projectWebRoot = BASE_PATH;
     $nameKey = mb_strtolower(trim($product['name'] ?? ''), 'UTF-8');
 
     if (isset($explicitMap[$nameKey])) {

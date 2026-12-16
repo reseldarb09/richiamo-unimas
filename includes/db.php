@@ -6,6 +6,12 @@ if (session_status() === PHP_SESSION_NONE) {
 // Auto-switch between Local XAMPP and InfinityFree
 $isLocal = in_array($_SERVER['HTTP_HOST'] ?? 'localhost', ['localhost', '127.0.0.1']);
 
+// Web path of the project: '/richiamo-unimas' on XAMPP, '' (site root) on InfinityFree.
+// Use BASE_PATH in every link and redirect instead of typing '/richiamo-unimas'.
+if (!defined('BASE_PATH')) {
+    define('BASE_PATH', $isLocal ? '/richiamo-unimas' : '');
+}
+
 if ($isLocal) {
     $host = 'localhost';
     $dbname = 'richiamo_unimas';
@@ -39,7 +45,7 @@ function e($str) {
 function requireRole($allowedRoles) {
     $allowed = (array)$allowedRoles;
     if (!isset($_SESSION['user_id']) || !in_array($_SESSION['role'] ?? '', $allowed, true)) {
-        header("Location: /richiamo-unimas/customer/login.php");
+        header("Location: " . BASE_PATH . "/customer/login.php");
         exit;
     }
 }

@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/db.php';
-$basePath = '/richiamo-unimas';
+$basePath = BASE_PATH;
 $role = $_SESSION['role'] ?? 'guest';
 $isDashboard = in_array($role, ['barista', 'admin'], true) && !empty($wideLayout);
 $cartCount = isset($_SESSION['cart']) ? array_sum(array_column($_SESSION['cart'], 'qty')) : 0;

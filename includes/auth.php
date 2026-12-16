@@ -8,10 +8,7 @@ require_once __DIR__ . '/db.php';
 
 date_default_timezone_set('Asia/Kuala_Lumpur');
 
-// Same base path as header.php. On InfinityFree this becomes '' (site root).
-if (!defined('BASE_PATH')) {
-    define('BASE_PATH', '/richiamo-unimas');
-}
+// BASE_PATH comes from db.php: '/richiamo-unimas' on XAMPP, '' on InfinityFree.
 
 const MAX_LOGIN_ATTEMPTS = 5;   // wrong passwords before the account is locked
 const LOCK_MINUTES       = 15;  // how long the lock lasts
