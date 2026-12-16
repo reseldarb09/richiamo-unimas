@@ -1,10 +1,10 @@
 <?php
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 date_default_timezone_set('Asia/Kuching');
 require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/mailer.php';
 
 $orderCode = trim($_GET['code'] ?? '');
 if ($orderCode === '') {
@@ -12,11 +12,12 @@ if ($orderCode === '') {
     exit;
 }
 
-// Fetch order & pending payment details
+// Fetch order, pickup slot & pending payment details
 $stmt = $pdo->prepare("
-    SELECT o.order_id, o.order_code, o.total_amount, o.status AS order_status,
+    SELECT o.*, ps.slot_time,
            p.payment_id, p.payment_method, p.reference_no, p.payment_status
     FROM orders o
+    LEFT JOIN pickup_slots ps ON o.slot_id = ps.slot_id
     JOIN payments p ON o.order_id = p.order_id
     WHERE o.order_code = ?
     LIMIT 1
@@ -40,28 +41,162 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gateway_action'])) {
     $provider = trim($_POST['provider_detail'] ?? ''); // e.g. 'Maybank2u' or 'Touch n Go'
 
     if ($action === 'approve') {
-        $pdo->beginTransaction();
+        $justPaid = false;
 
-        // Update payment method label with chosen sub-provider if provided
-        $finalMethod = $provider !== '' ? "{$order['payment_method']} - {$provider}" : $order['payment_method'];
+        try {
+            $pdo->beginTransaction();
 
-        $stmtUpdPay = $pdo->prepare("
-            UPDATE payments
-            SET payment_status = 'Paid',
-                payment_method = ?,
-                paid_at = NOW()
-            WHERE payment_id = ?
-        ");
-        $stmtUpdPay->execute([$finalMethod, $order['payment_id']]);
+            // Update payment method label with chosen sub-provider if provided
+            $finalMethod = $provider !== '' ? "{$order['payment_method']} - {$provider}" : $order['payment_method'];
 
-        $stmtUpdOrd = $pdo->prepare("
-            UPDATE orders
-            SET status = 'Confirmed'
-            WHERE order_id = ?
-        ");
-        $stmtUpdOrd->execute([$order['order_id']]);
+            $stmtUpdPay = $pdo->prepare("
+                UPDATE payments
+                SET payment_status = 'Paid',
+                    payment_method = ?,
+                    paid_at = NOW()
+                WHERE payment_id = ? AND payment_status != 'Paid'
+            ");
+            $stmtUpdPay->execute([$finalMethod, $order['payment_id']]);
+            $justPaid = ($stmtUpdPay->rowCount() === 1);
 
-        $pdo->commit();
+            $stmtUpdOrd = $pdo->prepare("
+                UPDATE orders
+                SET status = 'Confirmed'
+                WHERE order_id = ?
+            ");
+            $stmtUpdOrd->execute([$order['order_id']]);
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            die("Payment processing failed. Please try again.");
+        }
+
+        // Send confirmation email ONLY if this request just marked the order as Paid
+        if ($justPaid) {
+            $guestName  = htmlspecialchars($order['guest_name'] ?? $order['customer_name'] ?? 'Customer', ENT_QUOTES, 'UTF-8');
+            $guestPhone = htmlspecialchars($order['guest_phone'] ?? $order['customer_phone'] ?? '-', ENT_QUOTES, 'UTF-8');
+            $orderCodeSafe = htmlspecialchars($order['order_code'], ENT_QUOTES, 'UTF-8');
+            $paymentMethodSafe = htmlspecialchars($finalMethod, ENT_QUOTES, 'UTF-8');
+            $pickupTime = !empty($order['slot_time'])
+                ? date('d M Y, h:i A', strtotime($order['slot_time']))
+                : 'ASAP';
+
+            // Fetch ordered items for this order
+            $stmtItems = $pdo->prepare("
+                SELECT oi.*, pr.name AS product_name
+                FROM order_items oi
+                JOIN products pr ON oi.product_id = pr.product_id
+                WHERE oi.order_id = ?
+            ");
+            $stmtItems->execute([$order['order_id']]);
+            $orderItems = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+
+            // Build HTML table rows for each ordered item
+            $itemRowsHtml = '';
+            foreach ($orderItems as $item) {
+                $qty       = (int) ($item['quantity'] ?? 1);
+                $lineTotal = number_format((float) $item['unit_price'] * $qty, 2);
+                $prodName  = htmlspecialchars($item['product_name'] ?? 'Item', ENT_QUOTES, 'UTF-8');
+
+                $specs = [];
+                if (($item['size'] ?? 'N/A') !== 'N/A') $specs[] = $item['size'];
+                if (($item['temperature'] ?? 'N/A') !== 'N/A') $specs[] = $item['temperature'];
+                if (($item['sweetness'] ?? 'N/A') !== 'N/A') $specs[] = 'Sugar: ' . $item['sweetness'];
+
+                $metaLines = [];
+                if (!empty($specs)) {
+                    $metaLines[] = htmlspecialchars(implode(' • ', $specs), ENT_QUOTES, 'UTF-8');
+                }
+                if (!empty($item['special_notes'])) {
+                    $metaLines[] = 'Note: ' . htmlspecialchars($item['special_notes'], ENT_QUOTES, 'UTF-8');
+                }
+
+                $subTextHtml = !empty($metaLines)
+                    ? "<div style='font-size: 12px; color: #786a5e; margin-top: 2px;'>" . implode('<br>', $metaLines) . "</div>"
+                    : '';
+
+                $itemRowsHtml .= "
+                <tr>
+                    <td style='padding: 8px 6px; border-bottom: 1px dashed #e6dfd3; vertical-align: top;'>
+                        <strong>{$qty}× {$prodName}</strong>
+                        {$subTextHtml}
+                    </td>
+                    <td style='padding: 8px 6px; border-bottom: 1px dashed #e6dfd3; text-align: right; white-space: nowrap; vertical-align: top;'>
+                        RM {$lineTotal}
+                    </td>
+                </tr>";
+            }
+
+            $totalPaidFormatted = number_format((float) $order['total_amount'], 2);
+
+            $to      = 'v.fedillia@gmail.com';
+            $subject = "Richiamo Coffee: Receipt for {$order['order_code']}";
+
+            $htmlMsg = "
+            <div style='font-family: Arial, sans-serif; color: #241306; max-width: 520px; line-height: 1.5; border: 1px solid #e6dfd3; border-radius: 12px; padding: 18px; background: #ffffff;'>
+                <img src='cid:richiamo_logo' alt='Richiamo Coffee' style='width: 140px; height: auto; margin-bottom: 12px;'>
+                <p style='margin-top: 0;'>E-mail sent from <strong>Richiamo Coffee</strong>.</p>
+                <p>
+                    <strong>Order Code:</strong> #{$orderCodeSafe}<br>
+                    <strong>Customer's name:</strong> {$guestName}<br>
+                    <strong>Customer's phone number:</strong> {$guestPhone}<br>
+                    <strong>Payment Method:</strong> {$paymentMethodSafe} (Paid)
+                </p>
+                <p>
+                    Thank you {$guestName} for ordering at Richiamo. Please wait while we are preparing your order.<br>
+                    Your selected pick up slot time is <strong>{$pickupTime}</strong>. Please collect your order within 15 minutes.
+                </p>
+
+                <div style='background: #faf7f2; border: 1px solid #e6dfd3; border-radius: 10px; padding: 12px; margin-top: 14px;'>
+                    <div style='font-weight: bold; font-size: 14px; border-bottom: 1px solid #e6dfd3; padding-bottom: 6px; margin-bottom: 6px;'>
+                        Order Details
+                    </div>
+                    <table style='width: 100%; border-collapse: collapse; font-size: 13px; color: #241306;'>
+                        <tbody>
+                            {$itemRowsHtml}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td style='padding: 10px 6px 2px; font-weight: bold; font-size: 15px;'>Total Paid</td>
+                                <td style='padding: 10px 6px 2px; font-weight: bold; font-size: 15px; text-align: right; white-space: nowrap;'>RM {$totalPaidFormatted}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>";
+
+            $boundary = md5(uniqid((string)time(), true));
+
+            $headers  = "From: Richiamo Coffee <admin@richiamo.my>\r\n";
+            $headers .= "Reply-To: v.fedillia@gmail.com \r\n"; // Edit test name here
+            $headers .= "MIME-Version: 1.0\r\n";
+            $headers .= "Content-Type: multipart/related; boundary=\"{$boundary}\"\r\n";
+
+            // Part 1: HTML Body
+            $body  = "--{$boundary}\r\n";
+            $body .= "Content-Type: text/html; charset=UTF-8\r\n";
+            $body .= "Content-Transfer-Encoding: 8bit\r\n\r\n";
+            $body .= $htmlMsg . "\r\n\r\n";
+
+            // Part 2: Embedded JPEG Logo
+            $logoPath = __DIR__ . '/../assets/img/richiamoLogo.jpeg';
+            if (file_exists($logoPath)) {
+                $logoData = chunk_split(base64_encode(file_get_contents($logoPath)));
+                $body .= "--{$boundary}\r\n";
+                $body .= "Content-Type: image/jpeg; name=\"richiamoLogo.jpeg\"\r\n";
+                $body .= "Content-Transfer-Encoding: base64\r\n";
+                $body .= "Content-ID: <richiamo_logo>\r\n";
+                $body .= "Content-Disposition: inline; filename=\"richiamoLogo.jpeg\"\r\n\r\n";
+                $body .= $logoData . "\r\n\r\n";
+            }
+
+            $body .= "--{$boundary}--";
+
+            mail($to, $subject, $body, $headers);
+        }
 
         header("Location: order.php?code=" . urlencode($orderCode) . "&paid=1");
         exit;
@@ -81,6 +216,15 @@ require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <style>
+
+  .center-img {
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+    max-width: 100%;
+    height: auto;
+  }
+
   .gw-card {
     max-width: 440px;
     margin: 16px auto;
@@ -163,7 +307,7 @@ require_once __DIR__ . '/../includes/header.php';
   </div>
 
   <div style="margin-top:10px; border-bottom:1px solid #eee6d8; padding-bottom:10px;">
-    <div style="font-size:0.82rem; color:#6b5c4f;">Order <strong><?= e($order['order_code']) ?></strong> &bull; <?= e($method) ?></div>
+    <div style="font-size:0.82rem; color:#6b5c4f;">Order <strong><?= e($order['order_code']) ?></strong> • <?= e($method) ?></div>
     <div class="gw-amount">RM <?= number_format((float)$order['total_amount'], 2) ?></div>
   </div>
 
