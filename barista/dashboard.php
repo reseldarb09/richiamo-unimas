@@ -1,8 +1,15 @@
 <?php
 require_once __DIR__ . '/../includes/db.php';
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+$isLocal  = in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1'], true);
+$basePath = defined('BASE_PATH') ? BASE_PATH : ($isLocal ? '/richiamo-unimas' : '');
+
 if (!isset($_SESSION['user_id']) || !in_array($_SESSION['role'] ?? '', ['barista', 'admin'], true)) {
-    header("Location: " . BASE_PATH . "/barista/login.php");
+    header("Location: " . $basePath . "/barista/login.php");
     exit;
 }
 
@@ -165,6 +172,88 @@ $pageTitle = 'Barista Dashboard · Richiamo Coffee UNIMAS';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <link rel="stylesheet" href="<?= $basePath ?>/assets/css/barista.css">
+<style>
+  /* Full-viewport background across all screen sizes and scroll states */
+  html, body {
+    min-height: 100vh;
+    width: 100%;
+    margin: 0;
+    background-color: var(--cream, #faf7f2) !important;
+  }
+
+  body > main,
+  body > .container,
+  body > .page-wrapper {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Full-bleed sidebar + main workspace layout */
+  .barista-layout {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    min-height: calc(100vh - 64px);
+    width: 100%;
+    max-width: 100% !important;
+    background-color: var(--cream, #faf7f2);
+    align-items: start;
+  }
+
+  .barista-sidebar {
+    position: sticky;
+    top: 0;
+    min-height: 100vh;
+    border-right: 1px solid var(--border, #e6dfd3);
+    background: #ffffff;
+    padding: 20px 16px;
+    box-sizing: border-box;
+  }
+
+  /* Keep header, banner, and KPI cards aligned to the viewport width */
+  .barista-main {
+    min-width: 0;
+    width: 100%;
+    padding: 24px 28px 40px;
+    box-sizing: border-box;
+  }
+
+  /* Contain horizontal scroll inside the 5-column Kanban board only */
+  .kanban-board {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(230px, 1fr));
+    gap: 14px;
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 12px;
+    align-items: start;
+  }
+
+  .kanban-col {
+    min-width: 230px;
+    background: #ffffff;
+    border: 1px solid var(--border, #e6dfd3);
+    border-radius: 14px;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+
+  @media (max-width: 960px) {
+    .barista-layout {
+      grid-template-columns: 1fr;
+    }
+    .barista-sidebar {
+      position: static;
+      min-height: auto;
+      border-right: none;
+      border-bottom: 1px solid var(--border, #e6dfd3);
+    }
+    .barista-main {
+      padding: 18px 16px 32px;
+    }
+  }
+</style>
 
 <div class="barista-layout">
   <!-- Left Sidebar -->
@@ -196,7 +285,7 @@ require_once __DIR__ . '/../includes/header.php';
   </aside>
 
   <!-- Main Workspace -->
-  <section>
+  <section class="barista-main">
     <div class="page-header-row">
       <div>
         <div class="page-kicker">Barista / Operations</div>
