@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../includes/db.php';
 
 if (isset($_SESSION['user_id']) && in_array($_SESSION['role'] ?? '', ['barista', 'admin'], true)) {
-    header("Location: /richiamo-unimas/barista/dashboard.php");
+    header("Location: " . BASE_PATH . "/barista/dashboard.php");
     exit;
 }
 
@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['email'] = $user['email'];
             $_SESSION['role'] = $user['role'];
 
-            header("Location: /richiamo-unimas/barista/dashboard.php");
+            header("Location: " . BASE_PATH . "/barista/dashboard.php");
             exit;
         } else {
             $attempts = (int)$user['failed_attempts'] + 1;

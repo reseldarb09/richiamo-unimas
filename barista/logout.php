@@ -1,8 +1,6 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../includes/db.php';   // starts the session and defines BASE_PATH
 $_SESSION = [];
 session_destroy();
-header("Location: /richiamo-unimas/barista/login.php");
+header("Location: " . BASE_PATH . "/barista/login.php");
 exit;
