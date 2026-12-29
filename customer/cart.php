@@ -4,12 +4,12 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 date_default_timezone_set('Asia/Kuching');
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/cart_helper.php';
 
 if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
 }
 
-// Handle cart actions BEFORE header.php outputs HTML
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action  = $_POST['action'] ?? '';
     $cartKey = $_POST['cart_key'] ?? '';
@@ -24,7 +24,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'remove' && $cartKey !== '' && isset($_SESSION['cart'][$cartKey])) {
         unset($_SESSION['cart'][$cartKey]);
     } elseif ($action === 'update_note' && $cartKey !== '' && isset($_SESSION['cart'][$cartKey])) {
-        // Only Food items use the inline text note input
         if (($_SESSION['cart'][$cartKey]['category'] ?? '') === 'Food') {
             $newNote = trim($_POST['note'] ?? '');
             $_SESSION['cart'][$cartKey]['note'] = $newNote !== '' ? "Note: {$newNote}" : 'Standard preparation';
@@ -36,19 +35,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['cart'] = [];
     }
 
+    getCartItemCount($_SESSION);
+    session_write_close();
     header("Location: cart.php");
     exit;
 }
 
 $pageTitle = 'Cart – Richiamo Coffee UNIMAS';
 $activeNav = 'cart';
+$cartCount = getCartItemCount($_SESSION);
 require_once __DIR__ . '/../includes/header.php';
 
 $currentDateLabel = date('d M Y');
 $currentTime24    = date('H:i');
 $currentTime12    = date('h:i A');
 
-// Grab a fallback slot_id in case checkout.php references an existing pickup_slots row
 $fallbackSlotId = 1;
 try {
     $slotCheck = $pdo->query("SELECT slot_id FROM pickup_slots ORDER BY slot_id ASC LIMIT 1");
@@ -60,11 +61,9 @@ try {
     $fallbackSlotId = 1;
 }
 
-$cartCount = 0;
-$subtotal  = 0.0;
+$subtotal = 0.0;
 foreach ($_SESSION['cart'] as $item) {
-    $cartCount += (int) ($item['quantity'] ?? 1);
-    $subtotal  += (float) ($item['price'] ?? 0) * (int) ($item['quantity'] ?? 1);
+    $subtotal += (float) ($item['price'] ?? 0) * (int) ($item['quantity'] ?? 1);
 }
 ?>
 
@@ -90,6 +89,23 @@ foreach ($_SESSION['cart'] as $item) {
     border-radius: 8px;
     margin: 6px 0 8px;
     line-height: 1.4;
+  }
+  .btn-add-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #faf7f2;
+    border: 1px solid #dcd3c4;
+    color: #241306;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.15s ease;
+  }
+  .btn-add-more:hover {
+    background: #efe8da;
   }
   .edit-custom-btn {
     display: inline-flex;
@@ -221,7 +237,7 @@ foreach ($_SESSION['cart'] as $item) {
 
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
   <h1 style="font-size:1.2rem;">Your Cart (<?= $cartCount ?>)</h1>
-  <a href="<?= $basePath ?>/customer/menu.php" style="font-size:0.82rem; color:var(--roast); font-weight:600;">&larr; Menu</a>
+  <a href="<?= $basePath ?>/customer/menu.php" class="btn-add-more">+ Add More</a>
 </div>
 
 <?php if (empty($_SESSION['cart'])): ?>
@@ -362,7 +378,7 @@ foreach ($_SESSION['cart'] as $item) {
     const ampm = h >= 12 ? 'PM' : 'AM';
     const h12  = h % 12 === 0 ? 12 : h % 12;
     const mm   = String(m).padStart(2, '0');
-    return `${dateLabel},${String(h12).padStart(2, '0')}:${mm}${ampm}`;
+    return `${dateLabel}, ${String(h12).padStart(2, '0')}:${mm} ${ampm}`;
   }
 
   function setRelativeTime(addMinutes) {
