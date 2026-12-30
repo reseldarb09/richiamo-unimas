@@ -3,9 +3,9 @@ require_once __DIR__ . '/_analytics.php';
 
 $today = date('Y-m-d');
 $now = reportData($pdo, $today, $today);
-$counts = query($pdo, "SELECT COALESCE(SUM(status NOT IN ('Completed','Cancelled')),0) pending,
+$counts = query($pdo, "SELECT COALESCE(SUM(o.status <> 'Completed' AND " . PAID_SQL . "),0) pending,
         COALESCE(SUM(status = 'Completed'),0) completed
-    FROM orders WHERE created_at >= ? AND created_at < ? + INTERVAL 1 DAY", [$today, $today])[0];
+    FROM orders o WHERE created_at >= ? AND created_at < ? + INTERVAL 1 DAY", [$today, $today])[0];
 $week = reportData($pdo, date('Y-m-d', strtotime('-6 days')), $today);
 
 pageStart('Administrator dashboard', 'dashboard');
