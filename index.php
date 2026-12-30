@@ -3,6 +3,63 @@ $pageTitle = 'Home – Richiamo Coffee UNIMAS';
 $activeNav = 'home';
 require_once __DIR__ . '/includes/header.php';
 
+function resolveProductImage(array $product, string $basePath): string {
+    $explicitMap = [
+        'caffè latte'      => 'assets/img/Caffe_Latte.jpg',
+        'caffe latte'      => 'assets/img/Caffe_Latte.jpg',
+        'americano'        => 'assets/img/Americano.jpg',
+        'butter croissant' => 'assets/img/Butter_croissant.jpg',
+        'chicken sandwich' => 'assets/img/chicken_sandwich.jpg',
+        'chocolate'        => 'assets/img/chocolate.jpg',
+        'matcha latte'     => 'assets/img/matcha_latte.jpg',
+    ];
+
+    $nameKey = mb_strtolower(trim($product['name'] ?? ''), 'UTF-8');
+
+    if (isset($explicitMap[$nameKey])) {
+        $rel = $explicitMap[$nameKey];
+        if (is_file(__DIR__ . '/' . $rel)) {
+            return $basePath . '/' . $rel;
+        }
+    }
+
+    if (!empty($product['image_url']) && strpos($product['image_url'], 'placeholder.png') === false) {
+        $raw = preg_replace('#^/?richiamo-unimas/#', '', ltrim($product['image_url'], '/'));
+        if (is_file(__DIR__ . '/' . $raw)) {
+            return $basePath . '/' . $raw;
+        }
+    }
+
+    $ascii = strtr($nameKey, [
+        'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a',
+        'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e',
+        'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i',
+        'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o',
+        'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u',
+        'ñ' => 'n', 'ç' => 'c',
+    ]);
+    $slug = preg_replace('/[^a-z0-9]+/', '_', $ascii);
+
+    $bases = array_unique(array_filter([
+        $slug,
+        ucfirst($slug),
+        str_replace('_', '', $slug),
+    ]));
+
+    foreach (['assets/img', 'assets/images', 'assets'] as $folder) {
+        foreach ($bases as $base) {
+            foreach (['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG', 'WEBP'] as $ext) {
+                $rel = "{$folder}/{$base}.{$ext}";
+                if (is_file(__DIR__ . '/' . $rel)) {
+                    return $basePath . '/' . $rel;
+                }
+            }
+        }
+    }
+
+    return '';
+}
+
 $category = $_GET['cat'] ?? 'All';
 $search   = trim($_GET['q'] ?? '');
 
@@ -26,6 +83,22 @@ $products = $stmt->fetchAll();
 
 $categories = ['All', 'Coffee', 'Non-Coffee', 'Food', 'Offers'];
 ?>
+
+<style>
+  .thumb-fallback {
+    width: 100%;
+    height: 120px;
+    background: #f6ebd8;
+    color: #2c1a12;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 1.15rem;
+    margin-bottom: 8px;
+  }
+</style>
 
 <div style="margin-bottom:12px;">
   <span class="badge-pill">UNIMAS Outlet &bull; Pickup in 15–20 mins</span>
@@ -61,10 +134,16 @@ $categories = ['All', 'Coffee', 'Non-Coffee', 'Food', 'Offers'];
     <p style="color:var(--text-muted); grid-column:1/-1;">No menu items matched your search.</p>
   <?php else: ?>
     <?php foreach ($products as $item): ?>
+      <?php $imgSrc = resolveProductImage($item, $basePath); ?>
       <div class="product-card">
         <div>
-          <img src="<?= e($item['image_url']) ?>" alt="<?= e($item['name']) ?>"
-               onerror="this.src='https://placehold.co/300x200/f6ebd8/2c1a12?text=Richiamo'">
+          <?php if ($imgSrc !== ''): ?>
+            <img src="<?= e($imgSrc) ?>" alt="<?= e($item['name']) ?>"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+            <div class="thumb-fallback" style="display:none;">Richiamo</div>
+          <?php else: ?>
+            <div class="thumb-fallback">Richiamo</div>
+          <?php endif; ?>
           <div class="product-tag"><?= e($item['category']) ?></div>
           <div class="product-name"><?= e($item['name']) ?></div>
         </div>
