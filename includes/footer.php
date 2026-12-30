@@ -23,7 +23,7 @@
     <a href="<?= $basePath ?>/customer/cart.php" id="navCartLink" class="<?= ($activeNav ?? '') === 'cart' ? 'active' : '' ?>">
       Cart (<?= (int)$navCartCount ?>)
     </a>
-    <a href="<?= $basePath ?>/customer/orders.php" class="<?= ($activeNav ?? '') === 'orders' ? 'active' : '' ?>">Orders</a>
+    <a href="<?= $basePath ?>/customer/order.php" class="<?= ($activeNav ?? '') === 'order' ? 'active' : '' ?>">Order</a>
     <a href="<?= $basePath ?>/customer/profile.php" class="<?= ($activeNav ?? '') === 'profile' ? 'active' : '' ?>">Profile</a>
   </nav>
   <?php endif; ?>
