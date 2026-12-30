@@ -6,7 +6,7 @@ date_default_timezone_set('Asia/Kuching');
 require_once __DIR__ . '/../includes/db.php';
 
 $pageTitle = 'My Orders – Richiamo Coffee UNIMAS';
-$activeNav = 'orders';
+$activeNav = 'order';
 require_once __DIR__ . '/../includes/header.php';
 
 $userId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : 0;

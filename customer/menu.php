@@ -3,6 +3,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/cart_helper.php';
 
 if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
@@ -79,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_customized_produc
     if ($product && (int) $product['is_available'] === 1) {
         $basePrice = (float) $product['price'];
         $notes     = trim($_POST['special_instructions'] ?? '');
-        $isFood    = ($product['category'] === 'Food');
+        $isFood    = (strcasecmp((string) $product['category'], 'Food') === 0);
 
         $optionsData = [
             'size'                 => 'Regular',
@@ -152,42 +153,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_customized_produc
             $fullNote      = $customSummary . ($notes !== '' ? " | Note: {$notes}" : '');
         }
 
-        // If editing an existing cart line from cart.php, remove the old entry first
         if ($editKey !== '' && isset($_SESSION['cart'][$editKey])) {
             unset($_SESSION['cart'][$editKey]);
         }
 
-        $cartKey = md5($productId . '|' . $fullNote . '|' . number_format($unitPrice, 2));
+        $unitPriceRounded = round($unitPrice, 2);
+        $cartKey = md5($productId . '|' . $fullNote . '|' . number_format($unitPriceRounded, 2, '.', ''));
 
         if (isset($_SESSION['cart'][$cartKey])) {
-            $_SESSION['cart'][$cartKey]['quantity'] += $qty;
+            $_SESSION['cart'][$cartKey]['quantity'] = (int) $_SESSION['cart'][$cartKey]['quantity'] + $qty;
         } else {
             $_SESSION['cart'][$cartKey] = [
                 'cart_key'   => $cartKey,
                 'product_id' => (int) $product['product_id'],
                 'name'       => $product['name'],
-                'price'      => round($unitPrice, 2),
+                'price'      => $unitPriceRounded,
                 'category'   => $product['category'],
                 'quantity'   => $qty,
                 'note'       => $fullNote,
                 'options'    => $optionsData,
             ];
         }
+
+        getCartItemCount($_SESSION);
     }
 
-    if ($editKey !== '') {
-        header("Location: cart.php");
-        exit;
-    }
-
-    $redirectCat = urlencode($_GET['cat'] ?? 'All');
-    $redirectQ   = urlencode($_GET['q'] ?? '');
-    header("Location: menu.php?cat={$redirectCat}&q={$redirectQ}");
+    session_write_close();
+    header("Location: cart.php");
     exit;
 }
 
 $pageTitle = 'Menu – Richiamo Coffee UNIMAS';
 $activeNav = 'menu';
+$cartCount = getCartItemCount($_SESSION);
 require_once __DIR__ . '/../includes/header.php';
 
 $categories = ['All', 'Coffee', 'Non-Coffee', 'Food', 'Offers'];
@@ -217,7 +215,6 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $products = $stmt->fetchAll();
 
-// Determine if modal should auto-open (either from cart Edit button or index.php ?item=ID)
 $autoOpenProduct = null;
 $editCartPayload = null;
 
@@ -487,7 +484,6 @@ if ($editCartKey !== '' && isset($_SESSION['cart'][$editCartKey])) {
   <?php endif; ?>
 </div>
 
-<!-- Customise Product Modal -->
 <div id="customiseModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-dialog">
     <div class="modal-header">
@@ -608,7 +604,7 @@ if ($editCartKey !== '' && isset($_SESSION['cart'][$editCartKey])) {
 
   function openCustomiseModal(product, editData = null) {
     basePrice  = parseFloat(product.price) || 0;
-    isFoodItem = (product.category === 'Food');
+    isFoodItem = (String(product.category).toLowerCase() === 'food');
 
     document.getElementById('modalProductId').value = product.product_id;
     document.getElementById('modalProdName').textContent = product.name;
