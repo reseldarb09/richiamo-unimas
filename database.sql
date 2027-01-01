@@ -94,6 +94,6 @@ INSERT INTO pickup_slots (slot_time, capacity) VALUES
 
 -- Seed Accounts (Replace PASTE_HASH_HERE with password_hash() output)
 INSERT INTO users (full_name, email, password_hash, role, consent_at) VALUES
-('Aina Abdul',   'aina@siswa.unimas.my', '$2y$10$wpeUxbmX7UananpYfFfNWuBHV9MjfwzBTtphCWPrRq1pFQiOBW2gq', 'customer', NOW()),
+('Aina Abdul', 'aina.student@example.com', '$2y$10$wpeUx...', 'customer', NOW()),
 ('Barista', 'barista@richiamo.my',  '$2y$10$wpeUxbmX7UananpYfFfNWuBHV9MjfwzBTtphCWPrRq1pFQiOBW2gq', 'barista',  NOW()),
 ('Manager Kim', 'admin@richiamo.my',    '$2y$10$wpeUxbmX7UananpYfFfNWuBHV9MjfwzBTtphCWPrRq1pFQiOBW2gq', 'admin',    NOW());
