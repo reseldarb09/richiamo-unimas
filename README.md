@@ -25,7 +25,7 @@ Campus coffee pre-order and pickup web application built with PHP, MySQL (PDO), 
 
 | Role     | Email                   |
 |----------|-------------------------|
-| Customer | aina@siswa.unimas.my    |
+| Customer | aina.student@example.com|
 | Barista  | barista@richiamo.my     |
 | Admin    | admin@richiamo.my       |
 
