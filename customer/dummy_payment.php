@@ -5,6 +5,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 date_default_timezone_set('Asia/Kuching');
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/mailer.php';
 
 $orderCode = trim($_GET['code'] ?? '');
 if ($orderCode === '') {
@@ -15,9 +16,11 @@ if ($orderCode === '') {
 // Fetch order, pickup slot & pending payment details
 $stmt = $pdo->prepare("
     SELECT o.*, ps.slot_time,
-           p.payment_id, p.payment_method, p.reference_no, p.payment_status
+           p.payment_id, p.payment_method, p.reference_no, p.payment_status,
+           u.full_name AS customer_name, u.phone AS customer_phone, u.email AS customer_email
     FROM orders o
     LEFT JOIN pickup_slots ps ON o.slot_id = ps.slot_id
+    LEFT JOIN users u ON o.user_id = u.user_id
     JOIN payments p ON o.order_id = p.order_id
     WHERE o.order_code = ?
     LIMIT 1
@@ -132,7 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gateway_action'])) {
 
             $totalPaidFormatted = number_format((float) $order['total_amount'], 2);
 
-            $to      = 'v.fedillia@gmail.com';
+            $to      = $order['customer_email'] ?? '';   // the customer's account email
             $subject = "Richiamo Coffee: Receipt for {$order['order_code']}";
 
             $htmlMsg = "
@@ -168,34 +171,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gateway_action'])) {
                 </div>
             </div>";
 
-            $boundary = md5(uniqid((string)time(), true));
-
-            $headers  = "From: Richiamo Coffee <admin@richiamo.my>\r\n";
-            $headers .= "Reply-To: v.fedillia@gmail.com \r\n"; // Edit test name here
-            $headers .= "MIME-Version: 1.0\r\n";
-            $headers .= "Content-Type: multipart/related; boundary=\"{$boundary}\"\r\n";
-
-            // Part 1: HTML Body
-            $body  = "--{$boundary}\r\n";
-            $body .= "Content-Type: text/html; charset=UTF-8\r\n";
-            $body .= "Content-Transfer-Encoding: 8bit\r\n\r\n";
-            $body .= $htmlMsg . "\r\n\r\n";
-
-            // Part 2: Embedded JPEG Logo
-            $logoPath = __DIR__ . '/../assets/img/richiamoLogo.jpeg';
-            if (file_exists($logoPath)) {
-                $logoData = chunk_split(base64_encode(file_get_contents($logoPath)));
-                $body .= "--{$boundary}\r\n";
-                $body .= "Content-Type: image/jpeg; name=\"richiamoLogo.jpeg\"\r\n";
-                $body .= "Content-Transfer-Encoding: base64\r\n";
-                $body .= "Content-ID: <richiamo_logo>\r\n";
-                $body .= "Content-Disposition: inline; filename=\"richiamoLogo.jpeg\"\r\n\r\n";
-                $body .= $logoData . "\r\n\r\n";
-            }
-
-            $body .= "--{$boundary}--";
-
-            mail($to, $subject, $body, $headers);
+            // Send with the shared PHPMailer helper (Gmail SMTP). The logo is embedded as cid:richiamo_logo.
+            sendHtmlEmail($to, $order['customer_name'] ?? '', $subject, $htmlMsg, '',
+                ['richiamo_logo' => __DIR__ . '/../assets/img/richiamoLogo.jpeg']);
         }
 
         header("Location: order.php?code=" . urlencode($orderCode) . "&paid=1");
@@ -204,6 +182,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gateway_action'])) {
         // Mark payment as Failed (Order remains Pending Payment so user can retry)
         $stmtFail = $pdo->prepare("UPDATE payments SET payment_status = 'Failed' WHERE payment_id = ?");
         $stmtFail->execute([$order['payment_id']]);
+
+        // Let the customer know the payment did not go through
+        if (!empty($order['customer_email'])) {
+            sendEmail($order['customer_email'], $order['customer_name'] ?? '',
+                "Richiamo Coffee: Payment failed for {$order['order_code']}",
+                "Hi " . ($order['customer_name'] ?? 'there') . ",\n\n"
+                . "Your payment for order {$order['order_code']} (RM " . number_format((float) $order['total_amount'], 2) . ") was not successful, so the order has not been sent to the barista.\n\n"
+                . "You can try again from the payment page, or choose Pay at Counter.\n\nRichiamo Coffee UNIMAS");
+        }
 
         header("Location: dummy_payment.php?code=" . urlencode($orderCode) . "&error=declined");
         exit;
