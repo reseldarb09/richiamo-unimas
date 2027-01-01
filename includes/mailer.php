@@ -94,3 +94,52 @@ if (!function_exists('sendEmail')) {
         }
     }
 }
+
+if (!function_exists('sendHtmlEmail')) {
+    /**
+     * Send an HTML email (e.g. a receipt). $embeds maps a cid name to an image file,
+     * e.g. ['richiamo_logo' => '/path/logo.jpeg'] and <img src="cid:richiamo_logo"> in the HTML.
+     */
+    function sendHtmlEmail(string $toEmail, string $toName, string $subject, string $html,
+                           string $altText = '', array $embeds = []): bool
+    {
+        $config = mailConfig();
+        if ($config === null || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        $mail = new PHPMailer(true);
+        try {
+            $mail->isSMTP();
+            $mail->Host     = $config['host'] ?? 'smtp.gmail.com';
+            $mail->Port     = (int) ($config['port'] ?? 587);
+            $mail->SMTPAuth = true;
+            $mail->Username = $config['username'];
+            $mail->Password = $config['password'];
+            $secure = $config['secure'] ?? 'tls';
+            if ($secure === 'none') {
+                $mail->SMTPSecure  = '';
+                $mail->SMTPAutoTLS = false;
+            } else {
+                $mail->SMTPSecure = $secure === 'ssl' ? PHPMailer::ENCRYPTION_SMTPS : PHPMailer::ENCRYPTION_STARTTLS;
+            }
+            $mail->Timeout = 15;
+            $mail->CharSet = 'UTF-8';
+            $mail->setFrom($config['username'], $config['from_name'] ?? 'Richiamo Coffee UNIMAS');
+            $mail->addAddress($toEmail, $toName);
+            foreach ($embeds as $cid => $file) {
+                if (is_file($file)) {
+                    $mail->addEmbeddedImage($file, $cid);
+                }
+            }
+            $mail->isHTML(true);
+            $mail->Subject = $subject;
+            $mail->Body    = $html;
+            $mail->AltBody = $altText !== '' ? $altText : trim(strip_tags(str_replace(['<br>', '<br/>', '</p>'], "\n", $html)));
+            $mail->send();
+            return true;
+        } catch (MailException $e) {
+            error_log('sendHtmlEmail failed: ' . $mail->ErrorInfo);
+            return false;
+        }
+    }
+}
