@@ -25,7 +25,12 @@ if (!function_exists('mailConfig')) {
         static $config = false;
         if ($config === false) {
             $file   = __DIR__ . '/mail_config.php';
-            $config = is_file($file) ? require $file : null;
+            try {
+                $config = is_file($file) ? require $file : null;
+            } catch (\Throwable $e) {            // e.g. a typo in mail_config.php
+                error_log('mail_config.php error: ' . $e->getMessage());
+                $config = null;
+            }
             if (!is_array($config) || empty($config['username']) || empty($config['password'])
                 || str_contains($config['password'], 'xxxx')) {
                 $config = null;   // not set up yet
@@ -88,7 +93,7 @@ if (!function_exists('sendEmail')) {
 
             $mail->send();
             return true;
-        } catch (MailException $e) {
+        } catch (\Throwable $e) {       // never break the page because of email
             error_log('sendEmail failed: ' . $mail->ErrorInfo);
             return false;
         }
@@ -137,7 +142,7 @@ if (!function_exists('sendHtmlEmail')) {
             $mail->AltBody = $altText !== '' ? $altText : trim(strip_tags(str_replace(['<br>', '<br/>', '</p>'], "\n", $html)));
             $mail->send();
             return true;
-        } catch (MailException $e) {
+        } catch (\Throwable $e) {       // never break the page because of email
             error_log('sendHtmlEmail failed: ' . $mail->ErrorInfo);
             return false;
         }

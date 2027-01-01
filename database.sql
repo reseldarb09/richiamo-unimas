@@ -12,6 +12,8 @@ CREATE TABLE users (
     consent_at      DATETIME NULL,
     failed_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
     locked_until    DATETIME NULL,
+    reset_token_hash CHAR(64) NULL,          -- password reset (sha256 of the emailed token)
+    reset_expires   DATETIME NULL,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -94,6 +96,6 @@ INSERT INTO pickup_slots (slot_time, capacity) VALUES
 
 -- Seed Accounts (Replace PASTE_HASH_HERE with password_hash() output)
 INSERT INTO users (full_name, email, password_hash, role, consent_at) VALUES
-('Aina Abdul', 'aina.student@example.com', '$2y$10$wpeUx...', 'customer', NOW()),
+('Aina Abdul', 'aina.student@example.com', '$2y$10$wpeUxbmX7UananpYfFfNWuBHV9MjfwzBTtphCWPrRq1pFQiOBW2gq', 'customer', NOW()),
 ('Barista', 'barista@richiamo.my',  '$2y$10$wpeUxbmX7UananpYfFfNWuBHV9MjfwzBTtphCWPrRq1pFQiOBW2gq', 'barista',  NOW()),
 ('Manager Kim', 'admin@richiamo.my',    '$2y$10$wpeUxbmX7UananpYfFfNWuBHV9MjfwzBTtphCWPrRq1pFQiOBW2gq', 'admin',    NOW());
