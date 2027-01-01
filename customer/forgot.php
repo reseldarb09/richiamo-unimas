@@ -4,6 +4,7 @@
 //  Only a hash of the token is stored, so a leaked database cannot be used to reset passwords.
 
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/mailer.php';
 
 if (isset($_SESSION['user_id'])) {
     redirect(homeForRole($_SESSION['role']));
@@ -35,14 +36,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
             $link   = $scheme . '://' . $_SERVER['HTTP_HOST'] . BASE_PATH . '/customer/reset.php?token=' . $token;
 
-            // Member 5's email helper (PHPMailer). Until it exists, show the link
-            // on screen ONLY when running locally on XAMPP, for testing.
-            if (function_exists('sendEmail')) {
-                sendEmail($email, $user['full_name'], 'Reset your Richiamo password',
-                    "Hi {$user['full_name']},\n\nClick this link to reset your password (valid for 30 minutes):\n$link\n\nIf you did not ask for this, you can ignore this email.");
-            } elseif (in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1'], true)
+            // Send the link by email (includes/mailer.php).
+            $mailed = sendEmail($email, $user['full_name'], 'Reset your Richiamo password',
+                "Hi {$user['full_name']},\n\n"
+                . "We received a request to reset your Richiamo Coffee UNIMAS password.\n"
+                . "Click this link to choose a new one (valid for 30 minutes, one use only):\n\n"
+                . "$link\n\n"
+                . "If you did not ask for this, ignore this email. Your password stays the same.");
+
+            // If email is not set up or fails, show the link on screen
+            // ONLY when running locally on XAMPP, for testing.
+            if (!$mailed && (in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1'], true)
                       || str_starts_with($_SERVER['HTTP_HOST'] ?? '', '127.0.0.1:')
-                      || str_starts_with($_SERVER['HTTP_HOST'] ?? '', 'localhost:')) {
+                      || str_starts_with($_SERVER['HTTP_HOST'] ?? '', 'localhost:'))) {
                 $demoLink = $link;
             }
         }
@@ -73,7 +79,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
     <?php if ($demoLink !== ''): ?>
       <div class="alert-msg alert-info">
-        <strong>Local testing only:</strong> email is not set up yet, so here is the link:<br>
+        <strong>Local testing only:</strong> the email could not be sent (is mail_config.php set up?), so here is the link:<br>
         <a href="<?= e($demoLink) ?>" style="word-break:break-all;">Reset password</a>
       </div>
     <?php endif; ?>

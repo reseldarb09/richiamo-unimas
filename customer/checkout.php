@@ -4,6 +4,20 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 date_default_timezone_set('Asia/Kuching');
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+
+// Customers must log in before checkout, so every order has a name, phone and email
+// for the receipt and order emails. Guests are sent to login and then back to the cart.
+if (!isset($_SESSION['user_id'])) {
+    flash('info', 'Please log in or create an account to check out. Your cart is saved.');
+    redirect(BASE_PATH . '/customer/login.php?next=cart');
+}
+if (($_SESSION['role'] ?? '') !== 'customer') {
+    redirect(homeForRole($_SESSION['role'] ?? ''));   // staff accounts do not place orders
+}
+$stmtMe = $pdo->prepare('SELECT full_name, email, phone FROM users WHERE user_id = ?');
+$stmtMe->execute([(int) $_SESSION['user_id']]);
+$customer = $stmtMe->fetch() ?: ['full_name' => $_SESSION['full_name'] ?? 'Customer', 'email' => '', 'phone' => ''];
 
 if (!isset($_SESSION['cart']) or !is_array($_SESSION['cart']) or empty($_SESSION['cart'])) {
     header("Location: cart.php");
@@ -237,17 +251,10 @@ require_once __DIR__ . '/../includes/header.php';
       <div><strong>Pickup Time:</strong> <?= e($pickupDisplay) ?></div>
     </div>
 
-    <?php if (isset($_SESSION['user_id'])): ?>
-      <div style="font-size:0.84rem; color:#3d2f24;">
-        Ordering as <strong><?= e($_SESSION['full_name'] ?? 'Student / Staff') ?></strong>
-      </div>
-    <?php else: ?>
-      <label style="font-size:0.8rem; font-weight:700;">Your Name (for counter pickup) *</label>
-      <input type="text" name="guest_name" class="field-input" placeholder="e.g. Aina Sofea" required>
-
-      <label style="font-size:0.8rem; font-weight:700;">Phone Number (optional)</label>
-      <input type="text" name="guest_phone" class="field-input" placeholder="e.g. 012-3456789" style="margin-bottom:0;">
-    <?php endif; ?>
+    <div style="font-size:0.84rem; color:#3d2f24;">
+      Ordering as <strong><?= e($customer['full_name']) ?></strong><br>
+      <span style="color:#7a6a5c;">Your receipt and order updates go to <?= e($customer['email']) ?>.</span>
+    </div>
   </div>
 
   <div class="checkout-panel">

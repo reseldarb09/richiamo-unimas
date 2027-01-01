@@ -360,9 +360,19 @@ foreach ($_SESSION['cart'] as $item) {
         <span>RM <?= number_format($subtotal, 2) ?></span>
       </div>
 
-      <button type="submit" id="proceedPaymentBtn" class="btn-proceed">
-        Proceed to Payment &rarr;
-      </button>
+      <?php if (isset($_SESSION['user_id'])): ?>
+        <button type="submit" id="proceedPaymentBtn" class="btn-proceed">
+          Proceed to Payment &rarr;
+        </button>
+      <?php else: ?>
+        <!-- Guests log in first; login sends them straight back to this cart -->
+        <a href="login.php?next=cart" class="btn-proceed" style="display:block; text-align:center; text-decoration:none;">
+          Log in to Checkout &rarr;
+        </a>
+        <p style="font-size:0.78rem; color:#7a6a5c; text-align:center; margin-top:8px;">
+          New here? <a href="register.php?next=cart">Create an account</a> &ndash; your cart is kept.
+        </p>
+      <?php endif; ?>
     </form>
   </div>
 <?php endif; ?>
